@@ -6,7 +6,7 @@ import { fmtFound, fmtDate, fmtTime, cityOf } from "./format.js";
 
 const KEY = "found_log";
 const MAX_LOG = 200;
-export const MAX_PICK = 10;
+export const MAX_PICK = 30; // تبقى الرسالة ضمن حدود تيليغرام: 4096 حرفا و100 تنسيق
 export const MAX_BATCH = 20; // دفعات صغيرة لتبقى ضمن حد الطلبات لكل استدعاء في Cloudflare
 
 const idOf = (c, t, key) => `${c}|${t}|${key}`;

@@ -53,6 +53,7 @@
   .two{display:flex;justify-content:space-around;margin-top:4px;} .two button{padding:12px;font-size:14.5px;font-weight:600;color:var(--mut);} .two .t{color:var(--acc);}
   #msg{text-align:center;font-size:13.5px;line-height:1.7;min-height:24px;color:var(--mut);} #msg.bad{color:var(--red);}
 
+  .bar{display:flex;justify-content:space-between;align-items:center;padding:0 6px;font-size:14px;color:var(--mut);} .bar .link{font-weight:600;padding:10px 0;margin:0;}
   .day{font-size:13px;font-weight:600;color:var(--mut);margin:16px 6px 8px;}
   .pick{width:100%;text-align:start;} .pick.row+.pick.row::before{right:50px;}
   .ck{width:24px;height:24px;border-radius:8px;border:2px solid var(--mut);display:grid;place-items:center;flex:none;color:transparent;}
@@ -90,9 +91,10 @@
   <section id="p-found" hidden>
     <div id="f-pick">
       <h2>المواعيد المرصودة</h2>
-      <p class="hint">مواعيد جلبها البوت فعلا من الموقع الرسمي. اختر ما تريد إرساله للمشتركين (10 كحد أقصى).</p>
-      <div id="f-list"></div>
+      <p class="hint">مواعيد جلبها البوت فعلا من الموقع الرسمي. اختر ما تريد إرساله للمشتركين.</p>
       <div class="error" id="f-err" role="alert" hidden></div>
+      <div class="bar" id="f-bar" hidden><span id="f-count"></span><button class="link" id="f-all"></button></div>
+      <div id="f-list"></div>
       <div class="dock" id="f-dock" hidden><button class="save" id="f-next"></button></div>
     </div>
     <div id="f-send" hidden>
@@ -273,7 +275,7 @@ function dayLabel(at){
   return "رُصدت يوم " + d.split("-").reverse().join("/");
 }
 function drawFound(){
-  if(!found.length){ $("f-list").innerHTML = '<div class="empty">لم يرصد البوت أي موعد بعد.<br>ستظهر المواعيد هنا تلقائيا عند رصدها.</div>'; $("f-dock").hidden = true; return; }
+  if(!found.length){ $("f-list").innerHTML = '<div class="empty">لم يرصد البوت أي موعد بعد.<br>ستظهر المواعيد هنا تلقائيا عند رصدها.</div>'; $("f-dock").hidden = $("f-bar").hidden = true; return; }
   const groups = new Map();
   for(const x of found){ const d = dayLabel(x.at); groups.set(d, [...(groups.get(d) || []), x]); }
   $("f-list").innerHTML = [...groups].map(([d, items])=>`<div class="day">${esc(d)}</div><div class="group">${items.map(x=>`
@@ -281,9 +283,24 @@ function drawFound(){
       <span class="ck">${icon("ok")}</span>
       <span class="who"><b>${esc(x.date)}</b><small>${esc(x.city)}${x.time ? ` · <bdi>${esc(x.time)}</bdi>` : ""}${x.at ? ` · رُصد ${timeFmt.format(x.at)}` : ""}</small></span>
       <span class="tag">${esc(x.type)}</span></button>`).join("")}</div>`).join("");
+  drawPicked();
+}
+const MAX_PICK = 30, allIds = ()=>found.slice(0, MAX_PICK).map(x=>x.id);
+const allPicked = ()=>picked.size >= Math.min(found.length, MAX_PICK);
+function drawPicked(){
+  all(".pick").forEach(r=>r.setAttribute("aria-checked", picked.has(r.dataset.id)));
+  $("f-bar").hidden = !found.length;
+  $("f-count").textContent = picked.size ? `المحدد: ${picked.size} من ${found.length}` : `عدد المواعيد: ${found.length}`;
+  $("f-all").textContent = allPicked() ? "إلغاء التحديد" : "تحديد الكل";
   $("f-dock").hidden = !picked.size;
   $("f-next").textContent = `معاينة وإرسال (${picked.size})`;
 }
+$("f-all").onclick = ()=>{
+  const clear = allPicked();
+  picked = new Set(clear ? [] : allIds());
+  showError("f-err", !clear && found.length > MAX_PICK ? `حُدّد أحدث ${MAX_PICK} موعدا، وهو أقصى ما تتسع له رسالة واحدة.` : "");
+  drawPicked();
+};
 async function loadFound(){
   if(sending) return;
   fStep(false); showError("f-err");
@@ -297,11 +314,9 @@ $("f-list").onclick = (e)=>{
   const row = e.target.closest(".pick"); if(!row) return;
   const id = row.dataset.id; showError("f-err");
   if(picked.has(id)) picked.delete(id);
-  else if(picked.size >= 10) return showError("f-err", "يمكنك اختيار 10 مواعيد كحد أقصى.");
+  else if(picked.size >= MAX_PICK) return showError("f-err", `يمكنك اختيار ${MAX_PICK} موعدا كحد أقصى في الرسالة.`);
   else picked.add(id);
-  row.setAttribute("aria-checked", picked.has(id));
-  $("f-dock").hidden = !picked.size;
-  $("f-next").textContent = `معاينة وإرسال (${picked.size})`;
+  drawPicked();
 };
 const goLabel = ()=>{ const n = users?.approved.length || 0; $("f-go").textContent = `إرسال إلى المشتركين (${n})`; $("f-go").disabled = !n; };
 $("f-next").onclick = async ()=>{
