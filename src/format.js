@@ -22,7 +22,9 @@ export function fmtDate(raw) {
   return `${DAYS[dt.getUTCDay()]} ${d} ${MONTHS[mo - 1]} ${y}`;
 }
 
-const fmtTime = (raw) => raw.replace(/^(\d{1,2}:\d{2}):00$/, "$1");
+export const cityOf = (center) => splitName(center)[0];
+
+export const fmtTime = (raw) => raw.replace(/^(\d{1,2}:\d{2}):00$/, "$1");
 
 export function fmtAlert(center, type, slot) {
   const [city, venue] = splitName(center);
@@ -44,6 +46,19 @@ function fmtWhen(at, now) {
     : same(parts(now - 86400000)) ? "أمس"
       : `${Number(a.day)} ${MONTHS[Number(a.month) - 1]}`;
   return `${day} ${a.hour}:${a.minute}`;
+}
+
+// رسالة «مواعيد قديمة» التي يرسلها المالك للمشتركين
+export function fmtFound(items) {
+  const quotes = items.map((x) => {
+    const lines = [
+      `${R}📅 <b>${esc(fmtDate(x.date))}</b>${x.time ? ` · ${esc(fmtTime(x.time))}` : ""}`,
+      `${R}📍 ${esc(cityOf(x.center))} · 📝 ${esc(x.type.name_ar)}`,
+    ];
+    if (x.at) lines.push(`${R}🕒 رُصد ${fmtWhen(x.at, 0)}`);
+    return `<blockquote>${lines.join("\n")}</blockquote>`;
+  });
+  return `📊 <b>مواعيد قديمة رصدها البوت</b>\n${quotes.join("\n")}\n<i>قد تكون هذه المواعيد حُجزت. تصلك المواعيد الجديدة تلقائيًا حسب اختياراتك.</i>`;
 }
 
 function lastCheckQuote(last, now) {

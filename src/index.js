@@ -7,6 +7,7 @@ import { verifyInitData } from "./telegram.js";
 import { sendMessage } from "./telegram.js";
 import { defaultWelcome, getCustomWelcome, saveWelcome, resetWelcome, welcomeError } from "./welcome.js";
 import { listCenters, saveVisibility, isMonitored } from "./centers.js";
+import { listFound, publicFound, foundMessage, sendFound, MAX_BATCH } from "./found.js";
 
 export default {
   async fetch(request, env, ctx) {
@@ -109,6 +110,24 @@ async function handleApi(url, request, env) {
   if (url.pathname === "/api/centers" && request.method === "POST") {
     const { visible } = await request.json();
     return (await saveVisibility(env, visible)) ? json({ ok: true }) : json({ error: "bad request" }, 400);
+  }
+
+  // المواعيد المرصودة: عرض / معاينة / تجربة / إرسال للمقبولين
+  if (url.pathname === "/api/found" && request.method === "GET") {
+    return json({ items: (await listFound(env)).map(publicFound) });
+  }
+  if (url.pathname.startsWith("/api/found/") && request.method === "POST") {
+    const { ids, to } = await request.json();
+    const text = await foundMessage(env, ids);
+    if (!text) return json({ error: "اختيار المواعيد غير صالح. حدّث القائمة." }, 422);
+    if (url.pathname === "/api/found/preview") return json({ text });
+    if (url.pathname === "/api/found/test") {
+      const res = await sendMessage(env.BOT_TOKEN, authUser.id, text);
+      return res.ok ? json({ ok: true }) : json({ error: "رفض تيليغرام إرسال الرسالة." }, 502);
+    }
+    if (url.pathname === "/api/found/send" && Array.isArray(to) && to.length > 0 && to.length <= MAX_BATCH) {
+      return json(await sendFound(env, text, to));
+    }
   }
 
   // رسالة الافتتاح: قراءة / حفظ / تجربة / استرجاع

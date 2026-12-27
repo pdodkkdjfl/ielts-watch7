@@ -4,6 +4,7 @@ import { CENTERS, TEST_TYPES, EXAM_API, WRITING_FORMAT, OFFICIAL_BOOKING_URL } f
 import { listUsers, getSeen, putSeen, putLastStatus } from "./store.js";
 import { sendMessage } from "./telegram.js";
 import { fmtAlert } from "./format.js";
+import { logFound } from "./found.js";
 
 const centerById = (id) => CENTERS.find((c) => c.id === id);
 const typeById = (id) => TEST_TYPES.find((t) => t.id === id);
@@ -173,6 +174,7 @@ export async function runWatch(env) {
 
   const { blocked, found } = await runPortalChecks(env, pairs);
   let newSlotsCount = 0;
+  const logged = [];
   for (const { center, type, slots } of found) {
     const seen = await getSeen(env, center.id, type.id);
     const fresh = slots.filter((s) => !seen.has(s.key));
@@ -188,9 +190,12 @@ export async function runWatch(env) {
         await sleep(120);
       }
       seen.add(slot.key);
+      logged.push({ center, type, slot });
     }
     await putSeen(env, center.id, type.id, seen);
   }
+  // سجل للعرض في لوحة الإدارة فقط
+  await logFound(env, logged).catch((e) => console.log("found log failed", String(e)));
 
   // عند أي رفض، نبلّغ المالك مرة خلال 24 ساعة ونتوقف دون التفاف على الحماية.
   if (blocked) {
