@@ -9,17 +9,17 @@
 export const EXAM_API =
   "https://ieltsregistration.britishcouncil.org/modernisation/api/districts/flexible/exams/PF~IELTS/exam-dates?lang=ar";
 
-// districtId لكل مركز. الجزائر = 3298 (ملتقط فعلا). الباقي يُلتقط بنفس الطريقة
-// من DevTools (غيّر المدينة وشاهد قيمة districtIds في Payload)، ثم ضعه هنا.
+// districtId لكل مركز: الجزائر = 3298، قسنطينة = 12128 (ملتقطان فعلا من DevTools).
+// الباقي يبقى null (غير ظاهر حاليا في خيارات البوابة) ويتخطاه البوت تلقائيا حتى يُلتقط.
 export const CENTERS = [
   { id: "algiers_jardy",    name_ar: "الجزائر — Jardy Hotel CB",  districtId: 3298 },
   { id: "oran_imtiyaz",     name_ar: "وهران — Imtiyaz el Djazair", districtId: null },
-  { id: "constantine_insim",name_ar: "قسنطينة — INSIM",            districtId: null },
+  { id: "constantine_insim",name_ar: "قسنطينة — INSIM",            districtId: 12128 },
   { id: "setif_mbi",        name_ar: "سطيف — MBI Algeria Campus",   districtId: null },
 ];
 
-// examModule لكل نوع. Academic = 1 (ملتقط فعلا). General وUKVI قيم مبدئية
-// تُحقَّق بنفس طريقة الالتقاط (اختر النوع وشاهد examModule في Payload).
+// examModule لكل نوع. Academic = 1 و General = 2 (ملتقطان فعلا من DevTools).
+// UKVI = 3 قيمة مبدئية تُحقَّق بنفس طريقة الالتقاط.
 export const TEST_TYPES = [
   { id: "academic", name_ar: "Academic", examModule: 1 },
   { id: "general",  name_ar: "General",  examModule: 2 },
