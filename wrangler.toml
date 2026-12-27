@@ -10,7 +10,7 @@ binding = "ASSETS"
 # تخزين الحالة: المستخدمون، الإعدادات، المواعيد المرصودة سابقا
 [[kv_namespaces]]
 binding = "STATE"
-id = "ضع_هنا_معرّف_الـKV"   # تحصل عليه من: wrangler kv namespace create STATE
+id = "bc1877c4bfe54e53834f41d7ef557c7c"
 
 # المراقبة الدورية — كل 5 دقائق (أدنى وتيرة مسموحة في Cloudflare هي دقيقة واحدة)
 [triggers]
