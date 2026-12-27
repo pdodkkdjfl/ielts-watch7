@@ -5,6 +5,7 @@ import { CENTERS, TEST_TYPES } from "./config.js";
 import { listUsers, getUser, putUser, isOwner } from "./store.js";
 import { verifyInitData } from "./telegram.js";
 import { sendMessage } from "./telegram.js";
+import { defaultWelcome, getCustomWelcome, saveWelcome, resetWelcome, welcomeError } from "./welcome.js";
 
 export default {
   async fetch(request, env, ctx) {
@@ -86,6 +87,27 @@ async function handleApi(url, request, env) {
         : "عذرا، لم تتم الموافقة على طلبك.");
 
     return json({ ok: true, status: user.status });
+  }
+
+  // رسالة الافتتاح: قراءة / حفظ / تجربة / استرجاع
+  if (url.pathname === "/api/welcome" && request.method === "GET") {
+    const custom = await getCustomWelcome(env);
+    return json({ text: custom || defaultWelcome(env), custom: Boolean(custom) });
+  }
+  if (url.pathname === "/api/welcome/reset" && request.method === "POST") {
+    await resetWelcome(env);
+    return json({ ok: true, text: defaultWelcome(env) });
+  }
+  if ((url.pathname === "/api/welcome" || url.pathname === "/api/welcome/test") && request.method === "POST") {
+    const { text } = await request.json();
+    const error = welcomeError(text);
+    if (error) return json({ error }, 422);
+    if (url.pathname === "/api/welcome") {
+      await saveWelcome(env, text);
+      return json({ ok: true });
+    }
+    const res = await sendMessage(env.BOT_TOKEN, authUser.id, text);
+    return res.ok ? json({ ok: true }) : json({ error: "رفض تيليغرام إرسال الرسالة." }, 502);
   }
 
   return json({ error: "bad request" }, 400);

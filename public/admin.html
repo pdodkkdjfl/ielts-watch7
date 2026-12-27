@@ -36,13 +36,26 @@
   .empty{text-align:center;color:var(--mut);padding:40px 10px;font-size:14px;}
   .err{background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.4);color:var(--red);
        padding:14px;border-radius:12px;margin-top:16px;font-size:14px;line-height:1.6;}
+  .lb{font-size:12.5px;font-weight:700;color:var(--mut);margin:16px 2px 6px;}
+  #ed{background:#0c1426;border:1px solid rgba(129,140,248,.5);border-radius:12px;padding:12px 13px;min-height:160px;
+      font-size:15px;line-height:1.8;outline:none;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;}
+  .fmt{display:flex;flex-wrap:wrap;gap:7px;}
+  .fmt button{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 13px;font:inherit;font-size:13px;color:var(--txt);cursor:pointer;}
+  .pv{background:#0e1621;border-radius:12px;padding:11px;}
+  #pv{background:#182533;border-radius:12px;padding:9px 12px;font-size:14px;line-height:1.7;overflow-wrap:anywhere;min-height:42px;}
+  #ed blockquote,#pv blockquote{border-right:3px solid #5ca8e8;background:#20364b;border-radius:6px;padding:4px 10px;margin:4px 0;}
+  #ed code,#pv code{color:#6fb9f0;font-family:monospace;}
+  .act.test{background:rgba(129,140,248,.18);color:#c7d2fe;}
+  .act:disabled{opacity:.5;}
+  #msg{text-align:center;font-size:13.5px;margin-top:12px;min-height:20px;color:var(--ok);} #msg.bad{color:var(--red);}
+  [hidden]{display:none!important;}
 </style>
 </head>
 <body>
   <h1>🔐 لوحة الإدارة</h1>
-  <p class="sub">إدارة المستخدمين — خاصة بك وحدك</p>
+  <p class="sub">إدارة المستخدمين ورسالة الافتتاح — خاصة بك وحدك</p>
 
-  <div class="stats">
+  <div class="stats" id="stats">
     <div class="stat ok"><div class="n" id="c-approved">—</div><div class="l">مقبول</div></div>
     <div class="stat warn"><div class="n" id="c-pending">—</div><div class="l">قيد الانتظار</div></div>
     <div class="stat"><div class="n" id="c-total">—</div><div class="l">الإجمالي</div></div>
@@ -51,9 +64,25 @@
   <div class="tabs">
     <div class="tab active" data-tab="pending">قيد الانتظار</div>
     <div class="tab" data-tab="approved">المقبولون</div>
+    <div class="tab" data-tab="welcome">👋 الافتتاح</div>
   </div>
 
   <div id="list"></div>
+
+  <div id="welcome" hidden>
+    <div class="lb">نص رسالة الافتتاح</div>
+    <div id="ed" contenteditable="true" dir="auto" spellcheck="false"></div>
+    <div class="lb">التنسيق (حدّد النص أولا)</div>
+    <div class="fmt">
+      <button data-f="b"><b>عريض</b></button><button data-f="i"><i>مائل</i></button>
+      <button data-f="blockquote">❝ إطار</button><button data-f="code">رمز للنسخ</button>
+    </div>
+    <div class="lb">معاينة مباشرة</div>
+    <div class="pv"><div id="pv" dir="auto"></div></div>
+    <div class="acts"><button class="act accept" id="w-save">💾 حفظ</button><button class="act test" id="w-test">📤 أرسل تجربة لي</button></div>
+    <div class="acts" style="margin-top:8px"><button class="act reject" id="w-reset">↺ استرجاع النص الأصلي</button></div>
+    <div id="msg"></div>
+  </div>
 
 <script>
 const tg = window.Telegram?.WebApp;
@@ -83,6 +112,10 @@ function render(){
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active", t.dataset.tab===tab));
 
   const list = document.getElementById("list");
+  const isWelcome = tab === "welcome";
+  document.getElementById("welcome").hidden = !isWelcome;
+  document.getElementById("stats").hidden = list.hidden = isWelcome;
+  if(isWelcome){ loadWelcome(); return; }
   const users = data[tab] || [];
   if(users.length === 0){ list.innerHTML = `<div class="empty">لا يوجد مستخدمون هنا</div>`; return; }
 
@@ -110,6 +143,108 @@ window.act = async (kind, id)=>{
 };
 
 document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{ tab=t.dataset.tab; render(); });
+
+// ===== محرر رسالة الافتتاح =====
+const $ = (id)=>document.getElementById(id);
+const ed = $("ed");
+const TAGS = { B:"b", STRONG:"b", I:"i", EM:"i", CODE:"code", BLOCKQUOTE:"blockquote" };
+let welcomeLoaded = false;
+
+// محتوى المحرر → HTML الذي يقبله تيليغرام (الوسوم الأربعة أعلاه فقط)
+function serialize(root){
+  let out = "";
+  const nl = ()=>{ if(out.replace(/<[^>]*>/g,"") && !/\n(<\w+>)*$/.test(out)) out += "\n"; };
+  const walk = (node)=>{
+    for(const n of node.childNodes){
+      if(n.nodeType === 3){ out += esc(n.data.replace(/\u00a0/g," ")).replace(/&quot;/g,'"'); continue; }
+      if(n.nodeType !== 1) continue;
+      if(n.tagName === "BR"){ out += "\n"; continue; }
+      const t = TAGS[n.tagName];
+      const block = t === "blockquote" || n.tagName === "DIV" || n.tagName === "P";
+      if(block) nl();
+      if(t === "code"){ if(n.textContent) out += "<code>" + esc(n.textContent).replace(/&quot;/g,'"') + "</code>"; }
+      else if(t){
+        const start = out.length; out += `<${t}>`; walk(n);
+        if(t === "blockquote") out = out.replace(/\n+$/,"");
+        if(out.length === start + t.length + 2) out = out.slice(0,start); else out += `</${t}>`;
+      } else walk(n);
+      if(block && n.nextSibling) out += "\n";
+    }
+  };
+  walk(root);
+  return out.trim();
+}
+const toView = (text)=> text.replace(/\n?(<blockquote>)/g,"$1").replace(/(<\/blockquote>)\n?/g,"$1").replace(/\n/g,"<br>");
+function preview(){ $("pv").innerHTML = toView(serialize(ed)); }
+function setText(text){ ed.innerHTML = toView(text); preview(); }
+function say(text, bad){ $("msg").textContent = text; $("msg").classList.toggle("bad", !!bad); }
+
+async function apiWelcome(path, body){
+  const r = await fetch("/api/welcome" + path, { method: body ? "POST" : "GET",
+    headers:{ "x-init-data": initData, "content-type":"application/json" },
+    body: body && JSON.stringify(body) });
+  const j = await r.json().catch(()=>({}));
+  if(r.status === 401) throw new Error("انتهت الجلسة. انسخ نصك ثم أغلق اللوحة وافتحها من جديد.");
+  if(!r.ok) throw new Error(j.error || "تعذّر تنفيذ الطلب.");
+  return j;
+}
+async function loadWelcome(){
+  if(welcomeLoaded) return;
+  try{ const j = await apiWelcome(""); if(!welcomeLoaded){ welcomeLoaded = true; setText(j.text); } }
+  catch(e){ say(e.message, true); }
+}
+async function run(btn, job, done){
+  if(!welcomeLoaded) return;
+  btn.disabled = true; say("…");
+  try{ await job(); say(done); tg?.HapticFeedback?.notificationOccurred("success"); }
+  catch(e){ say(e.message, true); }
+  btn.disabled = false;
+}
+$("w-save").onclick = (e)=>run(e.currentTarget, ()=>apiWelcome("", { text: serialize(ed) }), "✅ تم الحفظ. يظهر للمستخدمين الجدد خلال دقيقة تقريبا.");
+$("w-test").onclick = (e)=>run(e.currentTarget, ()=>apiWelcome("/test", { text: serialize(ed) }), "📤 وصلتك التجربة في محادثة البوت.");
+$("w-reset").onclick = (e)=>{
+  const btn = e.currentTarget, q = "استرجاع النص الأصلي وحذف تعديلك؟";
+  const go = (yes)=> yes && run(btn, async ()=>setText((await apiWelcome("/reset", {})).text), "↺ عاد النص الأصلي.");
+  if(tg?.showConfirm && initData) tg.showConfirm(q, go); else go(confirm(q));
+};
+
+function format(tag){
+  const sel = getSelection();
+  if(!sel.rangeCount || !ed.contains(sel.anchorNode) || !ed.contains(sel.focusNode)) return;
+  if(tag === "b" || tag === "i"){ document.execCommand(tag === "b" ? "bold" : "italic"); return preview(); }
+  const range = sel.getRangeAt(0);
+  let n = range.commonAncestorContainer;
+  while(n !== ed && TAGS[n.tagName] !== tag) n = n.parentNode;
+  if(n !== ed){ // داخل التنسيق نفسه → إزالته
+    if(tag === "blockquote"){
+      if(n.previousSibling) n.before(document.createElement("br"));
+      if(n.nextSibling) n.after(document.createElement("br"));
+    }
+    n.replaceWith(...n.childNodes); return preview();
+  }
+  if(range.collapsed) return say("حدّد النص أولا ثم اضغط التنسيق.", true);
+  const el = document.createElement(tag);
+  const part = range.extractContents();
+  if(tag === "code") el.textContent = part.textContent;
+  else { part.querySelectorAll("blockquote").forEach(q=>q.replaceWith(...q.childNodes)); el.append(part); }
+  range.insertNode(el);
+  if(tag === "blockquote"){
+    if(el.nextSibling?.nodeType === 3 && !el.nextSibling.data) el.nextSibling.remove();
+    if(el.nextSibling?.nodeName === "BR") el.nextSibling.remove();
+    if(!el.nextSibling) el.after(document.createElement("br"));
+  }
+  preview();
+}
+document.querySelectorAll(".fmt button").forEach(b=>{
+  b.onpointerdown = b.onmousedown = (e)=>e.preventDefault(); // يحافظ على تحديد النص
+  b.onclick = ()=>{ say(""); format(b.dataset.f); };
+});
+ed.addEventListener("beforeinput", (e)=>{
+  if(e.inputType === "insertParagraph" && e.cancelable){ e.preventDefault(); document.execCommand("insertLineBreak"); }
+});
+ed.addEventListener("paste", (e)=>{ e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); });
+ed.addEventListener("input", ()=>{ say(""); preview(); });
+document.execCommand("styleWithCSS", false, false);
 
 (async ()=>{
   try{ data = await apiGet(); render(); }

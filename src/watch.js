@@ -3,6 +3,7 @@ import { launch } from "@cloudflare/playwright";
 import { CENTERS, TEST_TYPES, EXAM_API, WRITING_FORMAT, OFFICIAL_BOOKING_URL } from "./config.js";
 import { listUsers, getSeen, putSeen, putLastStatus } from "./store.js";
 import { sendMessage } from "./telegram.js";
+import { fmtAlert } from "./format.js";
 
 const centerById = (id) => CENTERS.find((c) => c.id === id);
 const typeById = (id) => TEST_TYPES.find((t) => t.id === id);
@@ -150,19 +151,6 @@ export async function checkAvailabilityForDebug(env, center, type) {
   return { ok: Boolean(match), blocked, slots: match?.slots || [] };
 }
 
-function fmtAlert(center, type, slot) {
-  const lines = [
-    "🔔 <b>موعد جديد متاح</b>",
-    `📍 المركز: <b>${center.name_ar}</b>`,
-    `📅 التاريخ: <b>${slot.date}</b>`,
-  ];
-  if (slot.time) lines.push(`🕘 التوقيت: <b>${slot.time}</b>`);
-  lines.push(`📝 النوع: <b>${type.name_ar}</b>`);
-  if (slot.fee) lines.push(`💳 الرسوم: <b>${slot.fee}</b>`);
-  lines.push("", "الحجز يتم بيدك في الموقع الرسمي 👇");
-  return lines.join("\n");
-}
-
 export async function runWatch(env) {
   const token = env.BOT_TOKEN;
   const users = (await listUsers(env)).filter((u) => u.status === "approved" && u.active);
@@ -194,7 +182,7 @@ export async function runWatch(env) {
     const recipients = users.filter((u) => u.centres.includes(center.id) && u.types.includes(type.id));
     for (const slot of fresh) {
       const text = fmtAlert(center, type, slot);
-      const markup = { inline_keyboard: [[{ text: "↗ احجز الآن في الموقع الرسمي", url: OFFICIAL_BOOKING_URL }]] };
+      const markup = { inline_keyboard: [[{ text: "🔗 احجز الآن", url: OFFICIAL_BOOKING_URL }]] };
       for (const u of recipients) {
         await sendMessage(token, u.id, text, { reply_markup: markup });
         await sleep(120);
