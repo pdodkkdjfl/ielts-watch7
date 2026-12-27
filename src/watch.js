@@ -12,7 +12,7 @@ const typeById = (id) => TEST_TYPES.find((t) => t.id === id);
 // نقطة المواعيد العامة من سياق الصفحة. لا تسجيل دخول ولا بيانات اعتماد أو كوكيز.
 // إن ظهر 403/429 نتوقف ولا نحاول تجاوز الرفض.
 // ---------------------------------------------------------------------------
-export async function fetchAvailability(page, center, type) {
+async function fetchAvailability(page, center, type) {
   if (center.districtId == null) {
     // لم نحدّد districtId لهذا المركز بعد → نتخطّاه
     return { ok: true, slots: [] };
@@ -129,6 +129,13 @@ async function runPortalChecks(env, pairs) {
       catch (e) { console.log("browser close failed", String(e)); }
     }
   }
+}
+
+export async function checkAvailabilityForDebug(env, center, type) {
+  const key = `${center.id}|${type.id}`;
+  const { blocked, found } = await runPortalChecks(env, new Map([[key, { center, type }]]));
+  const match = found[0];
+  return { ok: Boolean(match), blocked, slots: match?.slots || [] };
 }
 
 function fmtAlert(center, type, slot) {

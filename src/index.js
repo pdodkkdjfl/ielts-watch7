@@ -1,6 +1,6 @@
 // ===== نقطة الدخول: Worker يخدم الـ webhook والـ API والـ Mini App + المراقبة =====
 import { handleUpdate } from "./bot.js";
-import { runWatch, fetchAvailability } from "./watch.js";
+import { runWatch, checkAvailabilityForDebug } from "./watch.js";
 import { CENTERS, TEST_TYPES } from "./config.js";
 import { listUsers, getUser, putUser, isOwner } from "./store.js";
 import { verifyInitData } from "./telegram.js";
@@ -94,7 +94,7 @@ async function handleApi(url, request, env) {
 async function handleDebug(env) {
   const center = CENTERS.find((c) => c.districtId != null);
   const type = TEST_TYPES.find((t) => t.id === "academic");
-  const r = await fetchAvailability(center, type);
+  const r = await checkAvailabilityForDebug(env, center, type);
   return json({
     center: center.name_ar,
     districtId: center.districtId,
