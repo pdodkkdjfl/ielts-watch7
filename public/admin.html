@@ -6,182 +6,221 @@
 <title>لوحة الإدارة</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  :root{ --bg:#0f172a; --card:#1a2540; --line:#243150; --txt:#e2e8f0; --mut:#8291a9;
-         --teal:#14b8a6; --indigo:#818cf8; --warn:#fbbf24; --ok:#34d399; --red:#f87171; }
-  *{margin:0;padding:0;box-sizing:border-box;-webkit-font-smoothing:antialiased;}
-  body{font-family:"Noto Sans Arabic","Segoe UI",system-ui,sans-serif;
-       background:linear-gradient(180deg,#0f172a,#111c33);color:var(--txt);
-       min-height:100vh;padding:14px 16px 40px;}
-  h1{font-size:20px;font-weight:800;display:flex;align-items:center;gap:9px;}
-  .sub{font-size:12.5px;color:var(--mut);margin:4px 0 0;}
-  .stats{display:flex;gap:9px;margin:16px 0 6px;}
-  .stat{flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 6px;text-align:center;}
-  .stat .n{font-size:22px;font-weight:800;}
-  .stat .l{font-size:11px;color:var(--mut);margin-top:2px;}
-  .stat.warn .n{color:var(--warn);} .stat.ok .n{color:var(--ok);}
-  .tabs{display:flex;gap:8px;margin:12px 0 6px;}
-  .tab{flex:1;text-align:center;padding:10px;border-radius:11px;font-size:13.5px;font-weight:700;
-       background:var(--card);border:1px solid var(--line);color:var(--mut);cursor:pointer;}
-  .tab.active{background:rgba(129,140,248,.18);border-color:rgba(129,140,248,.5);color:#c7d2fe;}
-  .uc{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:13px 14px;margin-top:10px;}
-  .urow{display:flex;align-items:center;gap:11px;}
-  .uav{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);
-       display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;color:#fff;flex:0 0 auto;}
-  .uinfo{flex:1;} .uinfo b{font-size:15px;color:#f1f5f9;} .uinfo span{display:block;font-size:12px;color:var(--mut);margin-top:2px;}
-  .badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(251,191,36,.15);color:var(--warn);}
-  .acts{display:flex;gap:8px;margin-top:12px;}
-  .act{flex:1;text-align:center;padding:11px;border-radius:11px;font-size:14px;font-weight:800;border:none;cursor:pointer;}
-  .act.accept{background:var(--teal);color:#04201e;}
-  .act.reject{background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.4);color:var(--red);}
-  .empty{text-align:center;color:var(--mut);padding:40px 10px;font-size:14px;}
-  .err{background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.4);color:var(--red);
-       padding:14px;border-radius:12px;margin-top:16px;font-size:14px;line-height:1.6;}
-  .lb{font-size:12.5px;font-weight:700;color:var(--mut);margin:16px 2px 6px;}
-  #ed{background:#0c1426;border:1px solid rgba(129,140,248,.5);border-radius:12px;padding:12px 13px;min-height:160px;
-      font-size:15px;line-height:1.8;outline:none;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;}
-  .fmt{display:flex;flex-wrap:wrap;gap:7px;}
-  .fmt button{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 13px;font:inherit;font-size:13px;color:var(--txt);cursor:pointer;}
-  .pv{background:#0e1621;border-radius:12px;padding:11px;}
-  #pv{background:#182533;border-radius:12px;padding:9px 12px;font-size:14px;line-height:1.7;overflow-wrap:anywhere;min-height:42px;}
-  #ed blockquote,#pv blockquote{border-right:3px solid #5ca8e8;background:#20364b;border-radius:6px;padding:4px 10px;margin:4px 0;}
-  #ed code,#pv code{color:#6fb9f0;font-family:monospace;}
-  .act.test{background:rgba(129,140,248,.18);color:#c7d2fe;}
-  .act:disabled{opacity:.5;}
-  #msg{text-align:center;font-size:13.5px;margin-top:12px;min-height:20px;color:var(--ok);} #msg.bad{color:var(--red);}
-  .tabs{flex-wrap:wrap;} .tab{flex:1 1 40%;}
-  .sw{width:50px;height:29px;border-radius:99px;border:none;background:#33415c;position:relative;cursor:pointer;flex:0 0 auto;transition:background .15s;}
-  .sw::after{content:"";position:absolute;top:3px;right:3px;width:23px;height:23px;border-radius:50%;background:#fff;transition:transform .15s;}
-  .sw[aria-checked=true]{background:var(--teal);} .sw[aria-checked=true]::after{transform:translateX(-21px);}
-  .sw:disabled{opacity:.6;}
-  .uinfo span.wn{color:var(--warn);}
-  .note{font-size:12.5px;color:var(--mut);line-height:1.8;margin:12px 2px;}
+  :root{ --bg:#15161b; --card:#1f2128; --line:#2d3039; --txt:#f3f3f5; --mut:#949aa7; --acc:#ff7a3d; --on-acc:#22120a; --red:#ff6b63; color-scheme:dark; }
+  :root.light{ --bg:#efeff4; --card:#fff; --line:#e4e5ea; --txt:#16171b; --mut:#6b717d; --acc:#d94e12; --on-acc:#fff; --red:#cf3129; color-scheme:light; }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   [hidden]{display:none!important;}
+  body{font-family:"Noto Sans Arabic",system-ui,"Segoe UI",sans-serif;font-size:15px;background:var(--bg);color:var(--txt);min-height:100vh;}
+  button,input{font:inherit;color:inherit;background:none;border:none;}
+  button{cursor:pointer;} button:disabled{opacity:.45;}
+  :focus-visible{outline:2px solid var(--acc);outline-offset:2px;}
+  .ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;display:block;}
+  main{max-width:560px;margin:auto;padding:14px 14px calc(92px + env(safe-area-inset-bottom));}
+
+  .seg{display:flex;background:var(--card);border-radius:12px;padding:4px;margin-bottom:14px;}
+  .seg button{flex:1;padding:9px 0;border-radius:9px;color:var(--mut);font-weight:600;font-size:14.5px;}
+  .seg button[aria-selected=true]{background:var(--line);color:var(--txt);}
+  .seg b{font-size:13px;margin-inline-start:4px;color:var(--acc);}
+
+  .search{display:flex;gap:9px;align-items:center;background:var(--card);border-radius:12px;padding:0 13px;color:var(--mut);margin-bottom:14px;}
+  .search .ic{width:19px;height:19px;flex:none;}
+  .search input{flex:1;min-width:0;padding:11px 0;color:var(--txt);outline:none;} .search input::placeholder{color:var(--mut);}
+
+  .group{background:var(--card);border-radius:16px;overflow:hidden;}
+  .row{display:flex;align-items:center;gap:12px;padding:11px 14px;position:relative;}
+  .row+.row::before{content:"";position:absolute;top:0;right:68px;left:0;height:1px;background:var(--line);}
+  .row.plain+.row.plain::before{right:14px;}
+  .av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:17px;color:#fff;flex:none;}
+  .who{flex:1;min-width:0;}
+  .who b{display:block;font-size:15.5px;font-weight:600;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .who small{display:block;color:var(--mut);font-size:13px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .link{color:var(--acc);padding:4px 0;margin:-4px 0;}
+  .round{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--line);color:var(--mut);}
+  .round.yes{background:var(--acc);color:var(--on-acc);} .round .ic{stroke-width:2.4;}
+  .remove{color:var(--red);font-size:14px;font-weight:600;padding:11px 6px;}
+  .empty{text-align:center;color:var(--mut);padding:48px 16px;line-height:1.8;}
+
+  h2{font-size:18px;font-weight:700;margin:4px;}
+  .hint{color:var(--mut);font-size:13.5px;line-height:1.75;margin:0 4px 14px;}
+  .fmt{display:flex;gap:4px;padding:7px 9px;border-bottom:1px solid var(--line);}
+  .fmt button{width:44px;height:38px;border-radius:8px;display:grid;place-items:center;font-size:16px;} .fmt button:active{background:var(--line);}
+  .fmt .ic{width:20px;height:20px;}
+  #ed,#pv{padding:14px 16px 18px;min-height:200px;line-height:1.85;outline:none;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;}
+  #pv{background:var(--card);border-radius:16px 16px 16px 4px;min-height:60px;}
+  #ed blockquote,#pv blockquote{border-inline-start:3px solid var(--acc);background:var(--line);border-radius:6px;padding:4px 10px;margin:4px 0;}
+  #ed code,#pv code{color:var(--acc);font-family:monospace;}
+  .save{display:block;width:100%;background:var(--acc);color:var(--on-acc);border-radius:13px;padding:13px;font-weight:700;font-size:16px;margin-top:14px;}
+  .two{display:flex;justify-content:space-around;margin-top:4px;} .two button{padding:12px;font-size:14.5px;font-weight:600;color:var(--mut);} .two .t{color:var(--acc);}
+  #msg{text-align:center;font-size:13.5px;line-height:1.7;min-height:24px;color:var(--mut);} #msg.bad{color:var(--red);}
+
+  .sw{width:50px;height:30px;border-radius:99px;background:var(--line);position:relative;flex:none;transition:background .15s;}
+  .sw::after{content:"";position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s;}
+  .sw[aria-checked=true]{background:var(--acc);} .sw[aria-checked=true]::after{transform:translateX(-20px);}
+
+  .error{color:var(--red);font-size:14px;line-height:1.7;padding:12px 4px;text-align:center;}
+  nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);}
+  nav button{flex:1;height:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--mut);font-size:12px;font-weight:600;}
+  nav button[aria-current=page]{color:var(--acc);}
+  body.typing nav{display:none;} /* لا يزاحم لوحة المفاتيح */
+  @media (prefers-reduced-motion:reduce){ *{transition:none!important;} }
 </style>
 </head>
 <body>
-  <h1>🔐 لوحة الإدارة</h1>
-  <p class="sub">إدارة البوت — خاصة بك وحدك</p>
-
-  <div class="stats" id="stats">
-    <div class="stat ok"><div class="n" id="c-approved">—</div><div class="l">مقبول</div></div>
-    <div class="stat warn"><div class="n" id="c-pending">—</div><div class="l">قيد الانتظار</div></div>
-    <div class="stat"><div class="n" id="c-total">—</div><div class="l">الإجمالي</div></div>
-  </div>
-
-  <div class="tabs">
-    <div class="tab active" data-tab="pending">قيد الانتظار</div>
-    <div class="tab" data-tab="approved">المقبولون</div>
-    <div class="tab" data-tab="welcome">👋 الافتتاح</div>
-    <div class="tab" data-tab="centers">📍 الولايات</div>
-  </div>
-
-  <div id="list"></div>
-
-  <div id="centers" hidden>
-    <p class="note">اختر الولايات التي تظهر للمستخدمين في الإعدادات. الإخفاء لا يوقف تنبيهات من اختار الولاية سابقا.</p>
-    <div id="c-list"></div>
-    <div id="c-msg" class="err" hidden></div>
-  </div>
-
-  <div id="welcome" hidden>
-    <div class="lb">نص رسالة الافتتاح</div>
-    <div id="ed" contenteditable="true" dir="auto" spellcheck="false"></div>
-    <div class="lb">التنسيق (حدّد النص أولا)</div>
-    <div class="fmt">
-      <button data-f="b"><b>عريض</b></button><button data-f="i"><i>مائل</i></button>
-      <button data-f="blockquote">❝ إطار</button><button data-f="code">رمز للنسخ</button>
+<svg hidden><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol><symbol id="i-us" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.6c1.900.9 3 2.900 3 5.400"/></symbol><symbol id="i-ms" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4.500 4v-4H4z"/><path d="M8 9.200h8M8 12.200h5"/></symbol><symbol id="i-pn" viewBox="0 0 24 24"><path d="M12 21s7-6.200 7-11.500a7 7 0 1 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol><symbol id="i-se" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></symbol><symbol id="i-q" viewBox="0 0 24 24"><path d="M5 5v14M10 8h9M10 12h9M10 16h5"/></symbol><symbol id="i-cp" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></symbol></svg>
+<main>
+  <section id="p-users">
+    <div class="seg" role="tablist">
+      <button role="tab" data-list="pending">الطلبات <b id="c-pending"></b></button>
+      <button role="tab" data-list="approved">المقبولون <b id="c-approved"></b></button>
     </div>
-    <div class="lb">معاينة مباشرة</div>
-    <div class="pv"><div id="pv" dir="auto"></div></div>
-    <div class="acts"><button class="act accept" id="w-save">💾 حفظ</button><button class="act test" id="w-test">📤 أرسل تجربة لي</button></div>
-    <div class="acts" style="margin-top:8px"><button class="act reject" id="w-reset">↺ استرجاع النص الأصلي</button></div>
-    <div id="msg"></div>
-  </div>
+    <label class="search" id="search" hidden><svg class="ic" aria-hidden="true"><use href="#i-se"/></svg><input id="q" type="search" placeholder="ابحث بالاسم أو المعرّف" autocomplete="off"></label>
+    <div class="error" id="u-err" role="alert" hidden></div>
+    <div id="list"></div>
+  </section>
+
+  <section id="p-welcome" hidden>
+    <h2>رسالة الافتتاح</h2>
+    <p class="hint">تصل لكل مستخدم جديد عند أول دخول. حدّد النص ثم اختر التنسيق.</p>
+    <div class="seg" role="tablist">
+      <button role="tab" data-view="edit" aria-selected="true">تعديل</button>
+      <button role="tab" data-view="preview" aria-selected="false">معاينة</button>
+    </div>
+    <div class="group" id="v-edit">
+      <div class="fmt">
+        <button data-f="b" aria-label="عريض"><b>B</b></button><button data-f="i" aria-label="مائل"><i style="font-family:serif">I</i></button>
+        <button data-f="blockquote" aria-label="إطار"><svg class="ic" aria-hidden="true"><use href="#i-q"/></svg></button><button data-f="code" aria-label="رمز للنسخ"><svg class="ic" aria-hidden="true"><use href="#i-cp"/></svg></button>
+      </div>
+      <div id="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="نص رسالة الافتتاح" dir="auto" spellcheck="false"></div>
+    </div>
+    <div id="v-preview" hidden><div id="pv" dir="auto"></div></div>
+    <button class="save" id="w-save">حفظ</button>
+    <div class="two"><button class="t" id="w-test">أرسل تجربة لي</button><button id="w-reset">استرجاع الأصل</button></div>
+    <div id="msg" role="status"></div>
+  </section>
+
+  <section id="p-centers" hidden>
+    <h2>الولايات</h2>
+    <p class="hint">ما تخفيه لا يظهر للمستخدمين في الإعدادات. من اختار الولاية سابقا تبقى تنبيهاته تعمل.</p>
+    <div class="group" id="c-list"></div>
+    <div class="error" id="c-msg" role="alert" hidden></div>
+  </section>
+</main>
+<nav>
+  <button data-page="users"><svg class="ic" aria-hidden="true"><use href="#i-us"/></svg>المستخدمون</button>
+  <button data-page="welcome"><svg class="ic" aria-hidden="true"><use href="#i-ms"/></svg>الافتتاح</button>
+  <button data-page="centers"><svg class="ic" aria-hidden="true"><use href="#i-pn"/></svg>الولايات</button>
+</nav>
 
 <script>
 const tg = window.Telegram?.WebApp;
 tg?.ready(); tg?.expand();
 const initData = tg?.initData || "";
-let data = { pending: [], approved: [], rejected: [], counts: {} };
-let tab = "pending";
+const $ = (id)=>document.getElementById(id);
+const all = (s)=>document.querySelectorAll(s);
+const icon = (n)=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function ask(q, go){ if(tg?.showConfirm && initData) tg.showConfirm(q, go); else go(confirm(q)); }
+function showError(id, text){ $(id).hidden = !text; $(id).textContent = text || ""; }
+
+// الألوان تتبع وضع تيليغرام (ليلي / نهاري)
+function theme(){
+  const light = tg?.colorScheme === "light";
+  document.documentElement.classList.toggle("light", light);
+  try{ tg?.setHeaderColor?.(light ? "#ffffff" : "#1f2128"); tg?.setBackgroundColor?.(light ? "#efeff4" : "#15161b"); }catch{}
+}
+theme(); tg?.onEvent?.("themeChanged", theme);
+
+// ===== التنقل =====
+function openPage(page){
+  for(const p of ["users","welcome","centers"]) $("p-"+p).hidden = p !== page;
+  all("nav button").forEach(b=> b.dataset.page === page ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
+  scrollTo(0,0);
+  if(page === "welcome") loadWelcome();
+  if(page === "centers") loadCenters();
+}
+all("nav button").forEach(b=> b.onclick = ()=>openPage(b.dataset.page));
+document.addEventListener("focusin", (e)=>document.body.classList.toggle("typing", e.target.id === "ed" || e.target.id === "q"));
+document.addEventListener("focusout", ()=>document.body.classList.remove("typing"));
+
+// ===== المستخدمون =====
+const COLORS = ["#3f7fc4","#b04c80","#2f8767","#7a5fc4","#a86a22","#4f6abb","#ac544c","#2b8494"];
+const byDate = (a)=>[...(a||[])].sort((x,y)=>(y.created||0)-(x.created||0));
+let users = null, listName = "pending";
 
 async function apiGet(){
   const r = await fetch("/api/users", { headers: { "x-init-data": initData } });
-  if(!r.ok) throw new Error(r.status === 401 ? "غير مصرّح — هذه اللوحة للمالك فقط." : "تعذّر جلب البيانات.");
+  if(!r.ok) throw new Error(r.status === 401 ? "غير مصرّح أو انتهت الجلسة. أغلق اللوحة وافتحها من جديد." : "تعذّر جلب البيانات. أغلق اللوحة وافتحها من جديد.");
   return r.json();
 }
 async function apiAct(path, id){
   const r = await fetch(path, { method:"POST",
     headers:{ "x-init-data": initData, "content-type":"application/json" },
     body: JSON.stringify({ id }) });
-  return r.ok;
+  if(!r.ok) throw new Error(r.status === 401 ? "انتهت الجلسة. أغلق اللوحة وافتحها من جديد." : "تعذّر تنفيذ الطلب. حاول مرة أخرى.");
 }
 
-function initial(s){ return (s||"?").trim().charAt(0) || "?"; }
+function ago(ms){
+  const m = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+  if(m < 1) return "الآن";
+  if(m < 60) return `قبل ${m} د`;
+  if(m < 1440) return `قبل ${Math.floor(m/60)} س`;
+  return `قبل ${Math.floor(m/1440)} ي`;
+}
+const label = (u)=> u.name || (u.username ? "@"+u.username : "مستخدم");
+const initial = (u)=> [...(u.name || u.username || "?").trim()][0] || "?";
+
+function userRow(u){
+  const handle = u.username ? `<button class="link" data-act="open" dir="ltr">@${esc(u.username)}</button>` : "بدون معرّف";
+  const info = listName === "pending" ? (u.created ? ` · ${ago(u.created)}` : "") : "";
+  const acts = listName === "pending"
+    ? `<button class="round" data-act="reject" aria-label="رفض ${esc(label(u))}">${icon("x")}</button>
+       <button class="round yes" data-act="approve" aria-label="قبول ${esc(label(u))}">${icon("ok")}</button>`
+    : `<button class="remove" data-act="remove" aria-label="إزالة ${esc(label(u))}">إزالة</button>`;
+  return `<div class="row" data-id="${u.id}">
+    <div class="av" style="background:${COLORS[Math.abs(Number(u.id)) % COLORS.length]}">${esc(initial(u))}</div>
+    <div class="who"><b><bdi>${esc(label(u))}</bdi></b><small>${handle}${info}${u.username ? "" : ` · <bdi>ID ${u.id}</bdi>`}</small></div>${acts}</div>`;
+}
 
 function render(){
-  document.getElementById("c-approved").textContent = data.counts.approved ?? 0;
-  document.getElementById("c-pending").textContent  = data.counts.pending ?? 0;
-  document.getElementById("c-total").textContent    = data.counts.total ?? 0;
-  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active", t.dataset.tab===tab));
-
-  const list = document.getElementById("list");
-  const isWelcome = tab === "welcome";
-  document.getElementById("welcome").hidden = !isWelcome;
-  document.getElementById("centers").hidden = tab !== "centers";
-  document.getElementById("stats").hidden = list.hidden = isWelcome || tab === "centers";
-  if(isWelcome){ loadWelcome(); return; }
-  if(tab === "centers"){ loadCenters(); return; }
-  const users = data[tab] || [];
-  if(users.length === 0){ list.innerHTML = `<div class="empty">لا يوجد مستخدمون هنا</div>`; return; }
-
-  list.innerHTML = users.map(u=>`
-    <div class="uc" id="u-${u.id}">
-      <div class="urow">
-        <div class="uav">${initial(u.name || u.username)}</div>
-        <div class="uinfo"><b>${esc(u.name || "مستخدم")}</b>
-          <span>${u.username ? "@"+esc(u.username) : "بدون معرّف"} · ID ${u.id}</span></div>
-        ${tab==="pending" ? '<span class="badge">جديد</span>' : ''}
-      </div>
-      ${tab==="pending" ? `<div class="acts">
-        <button class="act accept" onclick="act('approve',${u.id})">✓ قبول</button>
-        <button class="act reject" onclick="act('reject',${u.id})">✗ رفض</button>
-      </div>` : `<div class="acts">
-        <button class="act reject" onclick="removeUser(${u.id})">🗑 إزالة من البوت</button>
-      </div>`}
-    </div>`).join("");
+  if(!users) return;
+  $("c-pending").textContent = users.pending.length;
+  $("c-approved").textContent = users.approved.length;
+  all("[data-list]").forEach(b=>b.setAttribute("aria-selected", b.dataset.list === listName));
+  $("search").hidden = listName !== "approved" || !users.approved.length;
+  const q = listName === "approved" ? $("q").value.trim().toLowerCase().replace(/^@/,"") : "";
+  const shown = users[listName].filter(u=> !q || `${u.name||""} ${u.username||""} ${u.id}`.toLowerCase().includes(q));
+  $("list").innerHTML = shown.length ? `<div class="group">${shown.map(userRow).join("")}</div>`
+    : `<div class="empty">${q ? "لا توجد نتيجة لهذا البحث." : listName === "pending" ? "لا توجد طلبات جديدة." : "لم تقبل أي مستخدم بعد."}</div>`;
 }
+all("[data-list]").forEach(b=> b.onclick = ()=>{ listName = b.dataset.list; showError("u-err"); render(); });
+$("q").oninput = render;
 
-function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-
-window.act = async (kind, id)=>{
-  tg?.HapticFeedback?.impactOccurred("light");
-  const ok = await apiAct("/api/"+kind, id);
-  if(ok){ data = await apiGet(); render(); }
-};
-
-function ask(q, go){ if(tg?.showConfirm && initData) tg.showConfirm(q, go); else go(confirm(q)); }
-
-window.removeUser = (id)=>{
-  const u = data.approved.find(x=>x.id === id);
-  if(!u) return;
-  ask(`إزالة ${u.name || (u.username ? "@"+u.username : id)} من البوت؟ ستتوقف تنبيهاته وتُحذف إعداداته.`, async (yes)=>{
-    if(!yes) return;
-    const btn = document.querySelector(`#u-${id} .act`);
-    if(btn) btn.disabled = true;
-    if(!await apiAct("/api/remove", id).catch(()=>false)){
-      if(btn){ btn.disabled = false; btn.textContent = "تعذّرت الإزالة — أعد المحاولة"; }
-      return;
-    }
-    // نحدّث محليا لأن قائمة KV قد تتأخر قليلا بعد الحذف
-    data.approved = data.approved.filter(x=>x.id !== id);
-    data.counts.approved--; data.counts.total--;
+// نحدّث القائمة محليا بعد النجاح لأن قائمة KV قد تتأخر قليلا
+async function change(kind, u, from){
+  const row = document.querySelector(`[data-id="${u.id}"]`);
+  row?.querySelectorAll("button").forEach(b=>b.disabled = true);
+  showError("u-err");
+  try{
+    await apiAct("/api/"+kind, u.id);
+    users[from] = users[from].filter(x=>x.id !== u.id);
+    if(kind === "approve") users.approved = byDate([u, ...users.approved]);
     tg?.HapticFeedback?.notificationOccurred("success");
-    render();
-  });
+  }catch(e){ showError("u-err", e.message); }
+  render();
+}
+$("list").onclick = (e)=>{
+  const btn = e.target.closest("[data-act]"); if(!btn) return;
+  const from = listName, id = btn.closest(".row").dataset.id;
+  const u = users[from].find(x=>String(x.id) === id); if(!u) return;
+  const kind = btn.dataset.act, name = label(u).slice(0,60);
+  if(kind === "open"){
+    const url = "https://t.me/" + encodeURIComponent(u.username);
+    if(tg?.openTelegramLink && initData) tg.openTelegramLink(url); else open(url, "_blank");
+  }
+  else if(kind === "approve") change(kind, u, from);
+  else ask(kind === "reject" ? `رفض طلب ${name}؟ لن يظهر في اللوحة بعد ذلك.` : `إزالة ${name} من البوت؟ ستتوقف تنبيهاته وتُحذف إعداداته.`,
+    (yes)=> yes && change(kind, u, from));
 };
-
-document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{ tab=t.dataset.tab; render(); });
 
 // ===== الولايات =====
 let centers = null;
@@ -191,30 +230,29 @@ async function apiCenters(body){
   if(!r.ok) throw new Error(r.status === 401 ? "انتهت الجلسة. أغلق اللوحة وافتحها من جديد." : "تعذّر الحفظ أو التحميل. حاول مرة أخرى.");
   return r.json();
 }
-function centersError(text){ const m = document.getElementById("c-msg"); m.hidden = !text; m.textContent = text || ""; }
 function drawCenters(busy){
-  document.getElementById("c-list").innerHTML = centers.map(c=>`
-    <div class="uc urow"><div class="uinfo"><b>${esc(c.name.split("—")[0].trim())}</b>
-      <span>${esc((c.name.split("—")[1] || "").trim())}</span>
-      ${c.monitored ? "" : '<span class="wn">⚠️ غير مراقبة: رقم المركز ناقص</span>'}</div>
-      <button class="sw" role="switch" aria-checked="${c.visible}" aria-label="${esc(c.name)}" ${busy ? "disabled" : ""}
-        onclick="toggleCenter('${c.id}')"></button></div>`).join("");
+  const sorted = [...centers].sort((a,b)=> b.monitored - a.monitored);
+  $("c-list").innerHTML = sorted.map(c=>{
+    const [city, venue] = c.name.split("—").map(s=>s.trim());
+    return `<div class="row plain"><div class="who"><b>${esc(city)}</b><small>${c.monitored ? `<bdi>${esc(venue || "")}</bdi>` : "غير مراقبة: رقم المركز ناقص"}</small></div>
+      <button class="sw" role="switch" data-id="${esc(c.id)}" aria-checked="${c.visible}" aria-label="إظهار ${esc(city)}" ${busy ? "disabled" : ""}></button></div>`;
+  }).join("");
 }
 async function loadCenters(){
   if(centers) return;
-  try{ centers = (await apiCenters()).centers; centersError(); drawCenters(); } catch(e){ centersError(e.message); }
+  try{ centers = (await apiCenters()).centers; showError("c-msg"); drawCenters(); } catch(e){ showError("c-msg", e.message); }
 }
-window.toggleCenter = async (id)=>{
+$("c-list").onclick = async (e)=>{
+  const id = e.target.closest(".sw")?.dataset.id; if(!id) return;
   const before = centers;
   centers = centers.map(c=> c.id === id ? { ...c, visible: !c.visible } : c);
-  drawCenters(true); centersError();
+  drawCenters(true); showError("c-msg");
   try{ await apiCenters({ visible: Object.fromEntries(centers.map(c=>[c.id, c.visible])) }); tg?.HapticFeedback?.impactOccurred("light"); }
-  catch(e){ centers = before; centersError(e.message); }
+  catch(err){ centers = before; showError("c-msg", err.message); }
   drawCenters();
 };
 
 // ===== محرر رسالة الافتتاح =====
-const $ = (id)=>document.getElementById(id);
 const ed = $("ed");
 const TAGS = { B:"b", STRONG:"b", I:"i", EM:"i", CODE:"code", BLOCKQUOTE:"blockquote" };
 let welcomeLoaded = false;
@@ -269,11 +307,11 @@ async function run(btn, job, done){
   catch(e){ say(e.message, true); }
   btn.disabled = false;
 }
-$("w-save").onclick = (e)=>run(e.currentTarget, ()=>apiWelcome("", { text: serialize(ed) }), "✅ تم الحفظ. يظهر للمستخدمين الجدد خلال دقيقة تقريبا.");
-$("w-test").onclick = (e)=>run(e.currentTarget, ()=>apiWelcome("/test", { text: serialize(ed) }), "📤 وصلتك التجربة في محادثة البوت.");
+$("w-save").onclick = (e)=>run(e.currentTarget, ()=>apiWelcome("", { text: serialize(ed) }), "تم الحفظ. يظهر للمستخدمين الجدد خلال دقيقة تقريبا.");
+$("w-test").onclick = (e)=>run(e.currentTarget, ()=>apiWelcome("/test", { text: serialize(ed) }), "وصلتك التجربة في محادثة البوت.");
 $("w-reset").onclick = (e)=>{
   const btn = e.currentTarget, q = "استرجاع النص الأصلي وحذف تعديلك؟";
-  const go = (yes)=> yes && run(btn, async ()=>setText((await apiWelcome("/reset", {})).text), "↺ عاد النص الأصلي.");
+  const go = (yes)=> yes && run(btn, async ()=>setText((await apiWelcome("/reset", {})).text), "عاد النص الأصلي.");
   ask(q, go);
 };
 
@@ -314,10 +352,16 @@ ed.addEventListener("beforeinput", (e)=>{
 ed.addEventListener("paste", (e)=>{ e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); });
 ed.addEventListener("input", ()=>{ say(""); preview(); });
 document.execCommand("styleWithCSS", false, false);
+all("[data-view]").forEach(b=> b.onclick = ()=>{
+  all("[data-view]").forEach(x=>x.setAttribute("aria-selected", x === b));
+  $("v-edit").hidden = b.dataset.view !== "edit"; $("v-preview").hidden = b.dataset.view !== "preview";
+  preview();
+});
 
+openPage("users");
 (async ()=>{
-  try{ data = await apiGet(); render(); }
-  catch(e){ document.getElementById("list").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  try{ const d = await apiGet(); users = { pending: byDate(d.pending), approved: byDate(d.approved) }; render(); }
+  catch(e){ showError("u-err", e.message); }
 })();
 </script>
 </body>
