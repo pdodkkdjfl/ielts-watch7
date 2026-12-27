@@ -57,6 +57,13 @@ function formatLastStatus(last) {
 const MENU_TEXT =
   "⚙️ <b>الإعدادات</b>\nاختر المراكز ونوع الاختبار، ثم اضغط «ابدأ المراقبة».\n✅ = مُفعّل";
 
+const WELCOME_TEXT = [
+  "👋 <b>مرحباً بك في بوت مراقبة مواعيد IELTS (الجزائر)</b>",
+  "",
+  "يقوم هذا البوت بمراقبة المواعيد العامة في بوابة <b>British Council</b> الرسمية بشكل دوري، وإرسال تنبيه فوري لك عند ظهور موعد جديد.",
+  "<i>ملاحظة: البوت للتنبيه فقط، والحجز يتم بيدك مباشرة من الموقع الرسمي.</i>",
+].join("\n");
+
 async function showMenu(env, chatId, user, owner) {
   await sendMessage(env.BOT_TOKEN, chatId, MENU_TEXT, { reply_markup: buildMenu(user, owner, env) });
 }
@@ -73,7 +80,8 @@ async function handleMessage(msg, env) {
   const owner = isOwner(env, from.id, from.username);
 
   let user = await getUser(env, from.id);
-  if (!user) {
+  const isNewUser = !user;
+  if (isNewUser) {
     user = newUser(from.id, from.username, [from.first_name, from.last_name].filter(Boolean).join(" "), owner);
     await putUser(env, user);
     if (!owner) {
@@ -82,7 +90,11 @@ async function handleMessage(msg, env) {
         await sendMessage(env.BOT_TOKEN, env.OWNER_ID,
           `👤 طلب جديد للانضمام\nالاسم: <b>${user.name || "—"}</b>\nالمعرّف: @${user.username || "—"} · ID <code>${user.id}</code>\nافتح «لوحة الإدارة» للقبول أو الرفض.`);
       }
+      const contact = env.OWNER_USERNAME ? `@${env.OWNER_USERNAME}` : "@devvbox";
+      return sendMessage(env.BOT_TOKEN, from.id,
+        `${WELCOME_TEXT}\n\n⏳ تم استلام طلب انضمامك وهو الآن معلق\nتواصل معنا لتأكيد حقوق الاشتراك\n${contact}`);
     }
+    await sendMessage(env.BOT_TOKEN, from.id, WELCOME_TEXT);
   }
 
   // بوابة الحالة
