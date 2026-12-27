@@ -1,6 +1,7 @@
 // ===== نقطة الدخول: Worker يخدم الـ webhook والـ API والـ Mini App + المراقبة =====
 import { handleUpdate } from "./bot.js";
-import { runWatch } from "./watch.js";
+import { runWatch, fetchAvailability } from "./watch.js";
+import { CENTERS, TEST_TYPES } from "./config.js";
 import { listUsers, getUser, putUser, isOwner } from "./store.js";
 import { verifyInitData } from "./telegram.js";
 import { sendMessage } from "./telegram.js";
@@ -18,7 +19,16 @@ export default {
       return new Response("ok");
     }
 
-    // 2) واجهة الإدارة (API) — محمية بالتحقق من initData وبأن المستخدم هو المالك
+    // 2) رابط فحص للمالك فقط — يتحقق أن الـ Worker يصل لبوابة المواعيد
+    //    الاستعمال: /debug?key=<WEBHOOK_SECRET>
+    if (url.pathname === "/debug") {
+      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) {
+        return new Response("forbidden", { status: 403 });
+      }
+      return handleDebug(env);
+    }
+
+    // 3) واجهة الإدارة (API) — محمية بالتحقق من initData وبأن المستخدم هو المالك
     if (url.pathname.startsWith("/api/")) {
       return handleApi(url, request, env);
     }
@@ -79,6 +89,26 @@ async function handleApi(url, request, env) {
   }
 
   return json({ error: "bad request" }, 400);
+}
+
+async function handleDebug(env) {
+  const center = CENTERS.find((c) => c.districtId != null);
+  const type = TEST_TYPES.find((t) => t.id === "academic");
+  const r = await fetchAvailability(center, type);
+  return json({
+    center: center.name_ar,
+    districtId: center.districtId,
+    type: type.name_ar,
+    reachable: r.ok,
+    blocked: !!r.blocked,
+    slotsFound: r.slots.length,
+    sample: r.slots.slice(0, 3),
+    note: r.blocked
+      ? "البوابة ترفض الوصول الآلي — لن نلتف على الحماية"
+      : r.ok
+        ? "الوصول ناجح؛ عدد المواعيد المتاحة حاليا كما هو مبيّن"
+        : "تعذّر الوصول (خطأ غير الحجب)",
+  });
 }
 
 function json(obj, status = 200) {
