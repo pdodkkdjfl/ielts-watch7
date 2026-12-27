@@ -1,6 +1,6 @@
 // ===== منطق البوت: الأوامر والأزرار ونظام الموافقة =====
 import { CENTERS, TEST_TYPES, INTERVALS } from "./config.js";
-import { getUser, putUser, newUser, isOwner } from "./store.js";
+import { getUser, putUser, newUser, isOwner, getLastStatus } from "./store.js";
 import { sendMessage, answerCallback, editMarkup } from "./telegram.js";
 
 // بناء لوحة الأزرار حسب إعدادات المستخدم
@@ -27,7 +27,9 @@ function buildMenu(user, owner, env) {
     callback_data: "go",
   }];
 
-  const rows = [...centreRows, typeRow, intervalRow, goRow];
+  const statusRow = [{ text: "📊 حالة الفحص (Status)", callback_data: "status" }];
+
+  const rows = [...centreRows, typeRow, intervalRow, goRow, statusRow];
 
   // زر لوحة الإدارة — للمالك وحده، يفتح الـ Mini App
   if (owner && env.PUBLIC_BASE_URL) {
@@ -35,6 +37,21 @@ function buildMenu(user, owner, env) {
   }
 
   return { inline_keyboard: rows };
+}
+
+function formatLastStatus(last) {
+  if (!last) {
+    return "📊 <b>آخر تحديث لحالة الفحص</b>\nلم يتم إجراء أي فحص بعد.";
+  }
+  const timeStr = new Intl.DateTimeFormat("ar-DZ-u-nu-latn", {
+    timeZone: "Africa/Algiers",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(last.at));
+  return `📊 <b>آخر تحديث لحالة الفحص</b>\n${last.text}\n🕒 آخر فحص: <code>${timeStr}</code>`;
 }
 
 const MENU_TEXT =
@@ -82,8 +99,9 @@ async function handleMessage(msg, env) {
   }
   if (text === "/status") {
     const centres = user.centres.length ? user.centres.join("، ") : "لا شيء";
+    const last = await getLastStatus(env);
     return sendMessage(env.BOT_TOKEN, from.id,
-      `الحالة: <b>${user.active ? "يراقب الآن ✅" : "متوقف"}</b>\nالمراكز: ${centres}\nالأنواع: ${user.types.join("، ")}\nالوتيرة: كل ${user.interval} دقائق`);
+      `الحالة: <b>${user.active ? "يراقب الآن ✅" : "متوقف"}</b>\nالمراكز: ${centres}\nالأنواع: ${user.types.join("، ")}\nالوتيرة: كل ${user.interval} دقائق\n\n${formatLastStatus(last)}`);
   }
 
   // أي رسالة أخرى → اعرض القائمة
@@ -99,6 +117,13 @@ async function handleCallback(cq, env) {
   }
 
   const data = cq.data || "";
+  if (data === "status") {
+    // يعرض آخر حالة محفوظة أُرسلت للمالك دون إجراء أي طلب جديد للموقع
+    const last = await getLastStatus(env);
+    await sendMessage(env.BOT_TOKEN, from.id, formatLastStatus(last));
+    return answerCallback(env.BOT_TOKEN, cq.id, "تم عرض آخر حالة");
+  }
+
   let note = "";
 
   if (data.startsWith("c:")) {

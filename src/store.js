@@ -59,3 +59,15 @@ export async function putSeen(env, centerId, typeId, set) {
   const arr = [...set].slice(-400);
   await env.STATE.put(sk(centerId, typeId), JSON.stringify(arr));
 }
+
+// آخر تحديث لحالة الفحص الدوري (للعرض السريع عبر زر Status دون طلب جديد)
+const LAST_STATUS_KEY = "last_status";
+
+export async function getLastStatus(env) {
+  const raw = await env.STATE.get(LAST_STATUS_KEY);
+  return raw ? JSON.parse(raw) : null;
+}
+
+export async function putLastStatus(env, status) {
+  await env.STATE.put(LAST_STATUS_KEY, JSON.stringify(status));
+}

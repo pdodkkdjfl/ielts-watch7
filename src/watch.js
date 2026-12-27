@@ -1,7 +1,7 @@
 // ===== دالة المراقبة التي تعمل على جدول الـ Cron =====
 import { launch } from "@cloudflare/playwright";
 import { CENTERS, TEST_TYPES, EXAM_API, WRITING_FORMAT, OFFICIAL_BOOKING_URL } from "./config.js";
-import { listUsers, getSeen, putSeen } from "./store.js";
+import { listUsers, getSeen, putSeen, putLastStatus } from "./store.js";
 import { sendMessage } from "./telegram.js";
 
 const centerById = (id) => CENTERS.find((c) => c.id === id);
@@ -203,19 +203,46 @@ export async function runWatch(env) {
   }
 
   // عند أي رفض، نبلّغ المالك مرة خلال 24 ساعة ونتوقف دون التفاف على الحماية.
-  if (blocked && env.OWNER_ID) {
-    const flag = await env.STATE.get("blocked_notified");
-    if (!flag) {
-      await sendMessage(token, env.OWNER_ID,
-        "⚠️ البوابة ترفض الوصول الآلي حاليا (حماية ضد الآليات). أوقفت المحاولة ولم ألتفّ على الحماية. سنحتاج طريقة مسموحة أخرى.");
-      await env.STATE.put("blocked_notified", "1", { expirationTtl: 86400 });
+  if (blocked) {
+    await putLastStatus(env, {
+      text: "⚠️ البوابة ترفض الوصول الآلي حاليا. المراقبة متوقفة مؤقتا.",
+      at: Date.now(),
+      ok: false,
+      blocked: true,
+      newSlots: 0,
+    });
+    if (env.OWNER_ID) {
+      const flag = await env.STATE.get("blocked_notified");
+      if (!flag) {
+        await sendMessage(token, env.OWNER_ID,
+          "⚠️ البوابة ترفض الوصول الآلي حاليا (حماية ضد الآليات). أوقفت المحاولة ولم ألتفّ على الحماية. سنحتاج طريقة مسموحة أخرى.");
+        await env.STATE.put("blocked_notified", "1", { expirationTtl: 86400 });
+      }
     }
-  } else if (!blocked && env.OWNER_ID && newSlotsCount === 0) {
+  } else if (newSlotsCount > 0) {
+    await putLastStatus(env, {
+      text: `🔔 تم رصد ${newSlotsCount} موعد جديد في آخر فحص.`,
+      at: Date.now(),
+      ok: true,
+      blocked: false,
+      newSlots: newSlotsCount,
+    });
+  } else {
     // إشعار للمالك فقط بنتيجة الفحص الدوري عند عدم وجود مواعيد جديدة.
-    const adminText = found.length > 0
+    const ok = found.length > 0;
+    const adminText = ok
       ? "لا يوجد مواعيد جديدة"
       : "⚠️ تعذّر إتمام فحص المواعيد هذه المرة (خطأ تقني في الفحص).";
-    await sendMessage(token, env.OWNER_ID, adminText);
+    await putLastStatus(env, {
+      text: adminText,
+      at: Date.now(),
+      ok,
+      blocked: false,
+      newSlots: 0,
+    });
+    if (env.OWNER_ID) {
+      await sendMessage(token, env.OWNER_ID, adminText);
+    }
   }
 }
 
