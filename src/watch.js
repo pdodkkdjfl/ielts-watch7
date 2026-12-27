@@ -9,7 +9,7 @@ const typeById = (id) => TEST_TYPES.find((t) => t.id === id);
 
 // ---------------------------------------------------------------------------
 // قراءة المواعيد عبر جلسة Playwright عامة إلى صفحة الحجز الرسمية، ثم استدعاء
-// نقطة المواعيد العامة من سياق الصفحة. لا تسجيل دخول ولا بيانات اعتماد أو كوكيز.
+// نقطة المواعيد العامة من سياق الصفحة باستخدام كوكيز الجلسة العامة فقط (دون تسجيل دخول).
 // إن ظهر 403/429 نتوقف ولا نحاول تجاوز الرفض.
 // ---------------------------------------------------------------------------
 async function fetchAvailability(page, center, type) {
@@ -34,9 +34,13 @@ async function fetchAvailability(page, center, type) {
           headers: {
             "content-type": "application/json",
             "accept": "application/json, text/plain, */*",
-            "accept-language": "en-GB,en;q=0.8,ar;q=0.6",
+            "accept-language": "ar,ar-DZ;q=0.9,en-US;q=0.8,en;q=0.7",
+            "cache-control": "no-cache",
+            "pragma": "no-cache",
           },
-          credentials: "omit",
+          credentials: "include",
+          mode: "cors",
+          referrerPolicy: "strict-origin-when-cross-origin",
           cache: "no-store",
           body: JSON.stringify(payload),
         });
@@ -96,6 +100,9 @@ async function runPortalChecks(env, pairs) {
   try {
     browser = await launch(env.BROWSER);
     const page = await browser.newPage();
+    await page.setExtraHTTPHeaders({
+      "accept-language": "ar,ar-DZ;q=0.9,en-US;q=0.8,en;q=0.7",
+    });
     const response = await page.goto(OFFICIAL_BOOKING_URL, {
       waitUntil: "domcontentloaded",
       timeout: 20000,
@@ -109,6 +116,9 @@ async function runPortalChecks(env, pairs) {
       console.log("portal navigation failed", response.status());
       return { blocked: false, found };
     }
+
+    // انتظار بسيط بعد فتح الصفحة لإتمام تهيئة السكربتات وكوكيز الجلسة العامة
+    await page.waitForTimeout(2500);
 
     for (const { center, type } of pairs.values()) {
       const result = await fetchAvailability(page, center, type);

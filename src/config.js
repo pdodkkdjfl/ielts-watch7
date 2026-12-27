@@ -7,7 +7,7 @@
 // لا يُستخدم أي طلب خلف تسجيل دخول أو خلف حماية، ولا يُزوّر أي كوكي.
 
 export const EXAM_API =
-  "https://ieltsregistration.britishcouncil.org/modernisation/api/districts/flexible/exams/PF~IELTS/exam-dates?lang=en-GB";
+  "https://ieltsregistration.britishcouncil.org/modernisation/api/districts/flexible/exams/PF~IELTS/exam-dates?lang=ar";
 
 // districtId لكل مركز. الجزائر = 3298 (ملتقط فعلا). الباقي يُلتقط بنفس الطريقة
 // من DevTools (غيّر المدينة وشاهد قيمة districtIds في Payload)، ثم ضعه هنا.
