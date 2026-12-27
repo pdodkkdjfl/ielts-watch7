@@ -130,7 +130,9 @@ function render(){
       ${tab==="pending" ? `<div class="acts">
         <button class="act accept" onclick="act('approve',${u.id})">✓ قبول</button>
         <button class="act reject" onclick="act('reject',${u.id})">✗ رفض</button>
-      </div>` : ''}
+      </div>` : `<div class="acts">
+        <button class="act reject" onclick="removeUser(${u.id})">🗑 إزالة من البوت</button>
+      </div>`}
     </div>`).join("");
 }
 
@@ -140,6 +142,27 @@ window.act = async (kind, id)=>{
   tg?.HapticFeedback?.impactOccurred("light");
   const ok = await apiAct("/api/"+kind, id);
   if(ok){ data = await apiGet(); render(); }
+};
+
+function ask(q, go){ if(tg?.showConfirm && initData) tg.showConfirm(q, go); else go(confirm(q)); }
+
+window.removeUser = (id)=>{
+  const u = data.approved.find(x=>x.id === id);
+  if(!u) return;
+  ask(`إزالة ${u.name || (u.username ? "@"+u.username : id)} من البوت؟ ستتوقف تنبيهاته وتُحذف إعداداته.`, async (yes)=>{
+    if(!yes) return;
+    const btn = document.querySelector(`#u-${id} .act`);
+    if(btn) btn.disabled = true;
+    if(!await apiAct("/api/remove", id).catch(()=>false)){
+      if(btn){ btn.disabled = false; btn.textContent = "تعذّرت الإزالة — أعد المحاولة"; }
+      return;
+    }
+    // نحدّث محليا لأن قائمة KV قد تتأخر قليلا بعد الحذف
+    data.approved = data.approved.filter(x=>x.id !== id);
+    data.counts.approved--; data.counts.total--;
+    tg?.HapticFeedback?.notificationOccurred("success");
+    render();
+  });
 };
 
 document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{ tab=t.dataset.tab; render(); });
@@ -205,7 +228,7 @@ $("w-test").onclick = (e)=>run(e.currentTarget, ()=>apiWelcome("/test", { text: 
 $("w-reset").onclick = (e)=>{
   const btn = e.currentTarget, q = "استرجاع النص الأصلي وحذف تعديلك؟";
   const go = (yes)=> yes && run(btn, async ()=>setText((await apiWelcome("/reset", {})).text), "↺ عاد النص الأصلي.");
-  if(tg?.showConfirm && initData) tg.showConfirm(q, go); else go(confirm(q));
+  ask(q, go);
 };
 
 function format(tag){

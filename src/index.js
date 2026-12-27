@@ -2,7 +2,7 @@
 import { handleUpdate } from "./bot.js";
 import { runWatch, checkAvailabilityForDebug } from "./watch.js";
 import { CENTERS, TEST_TYPES } from "./config.js";
-import { listUsers, getUser, putUser, isOwner } from "./store.js";
+import { listUsers, getUser, putUser, deleteUser, isOwner } from "./store.js";
 import { verifyInitData } from "./telegram.js";
 import { sendMessage } from "./telegram.js";
 import { defaultWelcome, getCustomWelcome, saveWelcome, resetWelcome, welcomeError } from "./welcome.js";
@@ -87,6 +87,17 @@ async function handleApi(url, request, env) {
         : "عذرا، لم تتم الموافقة على طلبك.");
 
     return json({ ok: true, status: user.status });
+  }
+
+  // إزالة مستخدم مقبول: يُحذف سجله، ويمكنه طلب الانضمام من جديد عبر /start
+  if (url.pathname === "/api/remove" && request.method === "POST") {
+    const { id } = await request.json();
+    const user = await getUser(env, id);
+    if (!user) return json({ error: "not found" }, 404);
+    if (user.status !== "approved" || isOwner(env, user.id, user.username)) return json({ error: "not allowed" }, 400);
+    await deleteUser(env, user.id);
+    await sendMessage(env.BOT_TOKEN, user.id, "⛔ تم إيقاف اشتراكك في البوت. لطلب الانضمام من جديد أرسل /start.");
+    return json({ ok: true });
   }
 
   // رسالة الافتتاح: قراءة / حفظ / تجربة / استرجاع
