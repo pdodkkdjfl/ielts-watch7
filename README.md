@@ -59,7 +59,7 @@ curl "https://api.telegram.org/bot<TOKEN>/setWebhook?url=<URL>/webhook&secret_to
 الأتمتة ولا تُتجاوز الحماية. إذا أعادت البوابة 403 أو 429 يتوقف الفحص ويُبلّغ
 المالك؛ لا يمكن ضمان إتاحة المواعيد إذا رفض الموقع جلسات Browser Run.
 
-الجدولة الافتراضية في هذا المستودع كل 5 دقائق. صفحة Cloudflare الرسمية تذكر أن
+الجدولة الافتراضية في هذا المستودع كل 15 دقيقة. صفحة Cloudflare الرسمية تذكر أن
 Browser Run قد يُعرَف كطلب آلي، وأن تغيير User-Agent لا يتجاوز حماية المواقع:
 https://developers.cloudflare.com/browser-run/playwright/
 
@@ -83,7 +83,7 @@ public/admin.html    واجهة الإدارة (Mini App)
 ```
 
 ## ملاحظات
-- الفحص المجدول هنا كل 5 دقائق.
+- الفحص المجدول هنا كل 15 دقيقة.
 - تشغيل Browser Run يخضع لتوفره وحدوده في حساب Cloudflare.
 - الطبقة المجانية تكفي هذا الحجم بسهولة (Workers + KV + Cron).
 - لا تضع التوكن أو الأسرار في git أبدا.

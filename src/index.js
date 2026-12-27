@@ -1,6 +1,6 @@
 // ===== نقطة الدخول: Worker يخدم الـ webhook والـ API والـ Mini App + المراقبة =====
 import { handleUpdate } from "./bot.js";
-import { runWatch, checkAvailabilityForDebug, checkDirectFetchForDebug } from "./watch.js";
+import { runWatch, checkAvailabilityForDebug } from "./watch.js";
 import { CENTERS, TEST_TYPES } from "./config.js";
 import { listUsers, getUser, putUser, isOwner } from "./store.js";
 import { verifyInitData } from "./telegram.js";
@@ -26,15 +26,6 @@ export default {
         return new Response("forbidden", { status: 403 });
       }
       return handleDebug(env);
-    }
-
-    // 2b) فحص تجريبي للمالك فقط بـ fetch مباشر بدون Browser Run
-    //     الاستعمال: /debug-fetch?key=<WEBHOOK_SECRET>
-    if (url.pathname === "/debug-fetch") {
-      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) {
-        return new Response("forbidden", { status: 403 });
-      }
-      return handleDebugFetch();
     }
 
     // 3) واجهة الإدارة (API) — محمية بالتحقق من initData وبأن المستخدم هو المالك
@@ -117,19 +108,6 @@ async function handleDebug(env) {
       : r.ok
         ? "الوصول ناجح؛ عدد المواعيد المتاحة حاليا كما هو مبيّن"
         : "تعذّر الوصول (خطأ غير الحجب)",
-  });
-}
-
-async function handleDebugFetch() {
-  const center = CENTERS.find((c) => c.districtId != null);
-  const type = TEST_TYPES.find((t) => t.id === "academic");
-  const r = await checkDirectFetchForDebug(center, type);
-  return json({
-    mode: "direct-fetch-no-browser",
-    center: center.name_ar,
-    districtId: center.districtId,
-    type: type.name_ar,
-    ...r,
   });
 }
 

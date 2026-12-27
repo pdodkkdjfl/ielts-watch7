@@ -118,16 +118,18 @@ async function runPortalChecks(env, pairs) {
     }
 
     // انتظار بسيط بعد فتح الصفحة لإتمام تهيئة السكربتات وكوكيز الجلسة العامة
-    await page.waitForTimeout(2500);
+    await page.waitForTimeout(1000);
 
-    for (const { center, type } of pairs.values()) {
+    const pairList = [...pairs.values()];
+    for (let i = 0; i < pairList.length; i++) {
+      const { center, type } = pairList[i];
       const result = await fetchAvailability(page, center, type);
       if (result.blocked) {
         blocked = true;
         break; // لا نرسل طلبات أخرى بعد رفض البوابة
       }
       if (result.ok) found.push({ center, type, slots: result.slots });
-      await sleep(400);
+      if (i < pairList.length - 1) await sleep(200);
     }
     return { blocked, found };
   } catch (e) {
@@ -146,55 +148,6 @@ export async function checkAvailabilityForDebug(env, center, type) {
   const { blocked, found } = await runPortalChecks(env, new Map([[key, { center, type }]]));
   const match = found[0];
   return { ok: Boolean(match), blocked, slots: match?.slots || [] };
-}
-
-// فحص تجريبي واحد بـ fetch مباشر (بدون Browser Run) لمعرفة إن كانت البوابة تقبله أم لا.
-export async function checkDirectFetchForDebug(center, type) {
-  const start = Date.now();
-  const payload = {
-    daysToNearestCdExam: 0,
-    districtIds: [center.districtId],
-    onComputerWritingFormat: WRITING_FORMAT,
-    examModule: type.examModule,
-  };
-  try {
-    const response = await fetch(EXAM_API, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "accept": "application/json, text/plain, */*",
-        "accept-language": "ar,ar-DZ;q=0.9,en-US;q=0.8,en;q=0.7",
-        "cache-control": "no-cache",
-        "pragma": "no-cache",
-      },
-      body: JSON.stringify(payload),
-    });
-    const status = response.status;
-    const contentType = response.headers.get("content-type") || "";
-    const text = await response.text();
-    const blocked = status === 403 || status === 429;
-    let slots = [];
-    if (response.ok && contentType.includes("application/json")) {
-      try { slots = parseSlots(JSON.parse(text)); } catch {}
-    }
-    return {
-      ok: response.ok,
-      status,
-      blocked,
-      contentType,
-      slotsFound: slots.length,
-      preview: text.slice(0, 200),
-      ms: Date.now() - start,
-    };
-  } catch (e) {
-    return {
-      ok: false,
-      status: 0,
-      blocked: false,
-      error: String(e),
-      ms: Date.now() - start,
-    };
-  }
 }
 
 function fmtAlert(center, type, slot) {
