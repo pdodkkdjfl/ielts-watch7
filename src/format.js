@@ -57,15 +57,24 @@ function lastCheckQuote(last, now) {
 export const fmtLastCheck = (last, now = Date.now()) =>
   `📊 <b>آخر فحص</b>\n${lastCheckQuote(last, now)}`;
 
-// الأمر /status
-export function fmtStatus(user, last, now = Date.now()) {
+// اختيارات المستخدم كسطرين: الولايات ثم أنواع الاختبار
+function choiceLines(user) {
   const names = (ids, list, label) => ids.map((id) => {
     const item = list.find((x) => x.id === id);
     return item ? label(item) : id;
   }).join("، ");
   const centres = names(user.centres, CENTERS, (c) => splitName(c)[0]) || "لم تختر أي مركز";
   const types = names(user.types, TEST_TYPES, (t) => t.name_ar) || "لم تختر أي نوع";
+  return `${R}📍 ${esc(centres)}\n${R}📝 ${esc(types)}`;
+}
+
+// تُرسل عند بدء المراقبة
+export const fmtStarted = (user) =>
+  `✅ <b>بدأت المراقبة</b>\n<blockquote>${choiceLines(user)}</blockquote>\nسيصلك تنبيه تلقائيًا عند ظهور موعد جديد يطابق اختياراتك.\n\n🔔 لا تكتم إشعارات البوت، فالمواعيد قد تُحجز بسرعة.\n⚙️ لتغيير اختياراتك أرسل /settings`;
+
+// الأمر /status
+export function fmtStatus(user, last, now = Date.now()) {
   const every = `كل ${user.interval} ${user.interval > 10 ? "دقيقة" : "دقائق"}`;
   const state = user.active ? `🟢 <b>تعمل</b> · ${every}` : `🔴 <b>متوقفة</b> · ${every}`;
-  return `📊 <b>حالة المراقبة</b>\n<blockquote>${state}\n${R}📍 ${esc(centres)}\n${R}📝 ${esc(types)}</blockquote>\n<b>آخر فحص</b>\n${lastCheckQuote(last, now)}`;
+  return `📊 <b>حالة المراقبة</b>\n<blockquote>${state}\n${choiceLines(user)}</blockquote>\n<b>آخر فحص</b>\n${lastCheckQuote(last, now)}`;
 }
