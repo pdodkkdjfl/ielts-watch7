@@ -182,11 +182,13 @@ export async function runWatch(env) {
   if (pairs.size === 0) return;
 
   const { blocked, found } = await runPortalChecks(env, pairs);
+  let newSlotsCount = 0;
   for (const { center, type, slots } of found) {
     const seen = await getSeen(env, center.id, type.id);
     const fresh = slots.filter((s) => !seen.has(s.key));
     if (fresh.length === 0) continue;
 
+    newSlotsCount += fresh.length;
     const recipients = users.filter((u) => u.centres.includes(center.id) && u.types.includes(type.id));
     for (const slot of fresh) {
       const text = fmtAlert(center, type, slot);
@@ -208,6 +210,12 @@ export async function runWatch(env) {
         "⚠️ البوابة ترفض الوصول الآلي حاليا (حماية ضد الآليات). أوقفت المحاولة ولم ألتفّ على الحماية. سنحتاج طريقة مسموحة أخرى.");
       await env.STATE.put("blocked_notified", "1", { expirationTtl: 86400 });
     }
+  } else if (!blocked && env.OWNER_ID && newSlotsCount === 0) {
+    // إشعار للمالك فقط بنتيجة الفحص الدوري عند عدم وجود مواعيد جديدة.
+    const adminText = found.length > 0
+      ? "لا يوجد مواعيد جديدة"
+      : "⚠️ تعذّر إتمام فحص المواعيد هذه المرة (خطأ تقني في الفحص).";
+    await sendMessage(token, env.OWNER_ID, adminText);
   }
 }
 
