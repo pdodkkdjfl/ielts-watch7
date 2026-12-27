@@ -12,6 +12,10 @@ export async function putUser(env, user) {
   await env.STATE.put(uk(user.id), JSON.stringify(user));
 }
 
+export async function deleteUser(env, id) {
+  await env.STATE.delete(uk(id));
+}
+
 export async function listUsers(env) {
   const out = [];
   let cursor;

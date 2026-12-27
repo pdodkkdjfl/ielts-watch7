@@ -2,9 +2,11 @@
 import { handleUpdate } from "./bot.js";
 import { runWatch, checkAvailabilityForDebug } from "./watch.js";
 import { CENTERS, TEST_TYPES } from "./config.js";
-import { listUsers, getUser, putUser, isOwner } from "./store.js";
+import { listUsers, getUser, putUser, deleteUser, isOwner } from "./store.js";
 import { verifyInitData } from "./telegram.js";
 import { sendMessage } from "./telegram.js";
+import { defaultWelcome, getCustomWelcome, saveWelcome, resetWelcome, welcomeError } from "./welcome.js";
+import { listCenters, saveVisibility, isMonitored } from "./centers.js";
 
 export default {
   async fetch(request, env, ctx) {
@@ -86,6 +88,48 @@ async function handleApi(url, request, env) {
         : "عذرا، لم تتم الموافقة على طلبك.");
 
     return json({ ok: true, status: user.status });
+  }
+
+  // إزالة مستخدم مقبول: يُحذف سجله، ويمكنه طلب الانضمام من جديد عبر /start
+  if (url.pathname === "/api/remove" && request.method === "POST") {
+    const { id } = await request.json();
+    const user = await getUser(env, id);
+    if (!user) return json({ error: "not found" }, 404);
+    if (user.status !== "approved" || isOwner(env, user.id, user.username)) return json({ error: "not allowed" }, 400);
+    await deleteUser(env, user.id);
+    await sendMessage(env.BOT_TOKEN, user.id, "⛔ تم إيقاف اشتراكك في البوت. لطلب الانضمام من جديد أرسل /start.");
+    return json({ ok: true });
+  }
+
+  // إظهار/إخفاء الولايات
+  if (url.pathname === "/api/centers" && request.method === "GET") {
+    const centers = await listCenters(env);
+    return json({ centers: centers.map((c) => ({ id: c.id, name: c.name_ar, visible: c.visible, monitored: isMonitored(c) })) });
+  }
+  if (url.pathname === "/api/centers" && request.method === "POST") {
+    const { visible } = await request.json();
+    return (await saveVisibility(env, visible)) ? json({ ok: true }) : json({ error: "bad request" }, 400);
+  }
+
+  // رسالة الافتتاح: قراءة / حفظ / تجربة / استرجاع
+  if (url.pathname === "/api/welcome" && request.method === "GET") {
+    const custom = await getCustomWelcome(env);
+    return json({ text: custom || defaultWelcome(env), custom: Boolean(custom) });
+  }
+  if (url.pathname === "/api/welcome/reset" && request.method === "POST") {
+    await resetWelcome(env);
+    return json({ ok: true, text: defaultWelcome(env) });
+  }
+  if ((url.pathname === "/api/welcome" || url.pathname === "/api/welcome/test") && request.method === "POST") {
+    const { text } = await request.json();
+    const error = welcomeError(text);
+    if (error) return json({ error }, 422);
+    if (url.pathname === "/api/welcome") {
+      await saveWelcome(env, text);
+      return json({ ok: true });
+    }
+    const res = await sendMessage(env.BOT_TOKEN, authUser.id, text);
+    return res.ok ? json({ ok: true }) : json({ error: "رفض تيليغرام إرسال الرسالة." }, 502);
   }
 
   return json({ error: "bad request" }, 400);

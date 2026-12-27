@@ -1,0 +1,71 @@
+// ===== تنسيق نصوص الرسائل (عرض فقط، بلا أي منطق مراقبة) =====
+import { CENTERS, TEST_TYPES, WRITING_FORMAT } from "./config.js";
+
+const TZ = "Africa/Algiers";
+const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+const MONTHS = ["جانفي", "فيفري", "مارس", "أفريل", "ماي", "جوان", "جويلية", "أوت", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+
+// علامة RTL: تُبقي الأسطر التي تبدأ بنص لاتيني (مثل Academic) محاذية لليمين
+const R = "\u200F";
+
+export const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+const splitName = (center) => center.name_ar.split("—").map((s) => s.trim());
+
+// 2027-01-16 → السبت 16 جانفي 2027. أي شكل غير متوقع يُعرض كما جاء من البوابة.
+export function fmtDate(raw) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T00:00(?::00(?:\.0+)?)?Z?)?$/.exec(raw);
+  if (!m) return raw;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return raw;
+  return `${DAYS[dt.getUTCDay()]} ${d} ${MONTHS[mo - 1]} ${y}`;
+}
+
+const fmtTime = (raw) => raw.replace(/^(\d{1,2}:\d{2}):00$/, "$1");
+
+export function fmtAlert(center, type, slot) {
+  const [city, venue] = splitName(center);
+  const lines = [`${R}📅 <b>${esc(fmtDate(slot.date))}</b>`];
+  if (slot.time) lines.push(`${R}🕘 <b>${esc(fmtTime(slot.time))}</b>`);
+  lines.push(`${R}📝 ${esc(type.name_ar)}${WRITING_FORMAT === 1 ? " · على الحاسوب" : ""}`);
+  lines.push(`${R}📍 ${esc(venue || city)}`);
+  if (slot.fee) lines.push(`${R}💳 ${esc(slot.fee)}`);
+  return `🔔 <b>موعد IELTS جديد في ${esc(city)}</b>\n<blockquote>${lines.join("\n")}</blockquote>\n<i>الحجز بيدك من الموقع الرسمي.</i>`;
+}
+
+function fmtWhen(at, now) {
+  const parts = (ms) => Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
+  const a = parts(at);
+  const same = (b) => a.year === b.year && a.month === b.month && a.day === b.day;
+  const day = same(parts(now)) ? "اليوم"
+    : same(parts(now - 86400000)) ? "أمس"
+      : `${Number(a.day)} ${MONTHS[Number(a.month) - 1]}`;
+  return `${day} ${a.hour}:${a.minute}`;
+}
+
+function lastCheckQuote(last, now) {
+  if (!last) return "<blockquote>لم يتم إجراء أي فحص بعد.</blockquote>";
+  const nothingNew = last.ok && !last.blocked && !last.newSlots;
+  const text = nothingNew ? "📭 لا توجد مواعيد جديدة" : esc(last.text);
+  return `<blockquote>🕒 ${fmtWhen(last.at, now)}\n${text}</blockquote>`;
+}
+
+// زر «حالة الفحص»
+export const fmtLastCheck = (last, now = Date.now()) =>
+  `📊 <b>آخر فحص</b>\n${lastCheckQuote(last, now)}`;
+
+// الأمر /status
+export function fmtStatus(user, last, now = Date.now()) {
+  const names = (ids, list, label) => ids.map((id) => {
+    const item = list.find((x) => x.id === id);
+    return item ? label(item) : id;
+  }).join("، ");
+  const centres = names(user.centres, CENTERS, (c) => splitName(c)[0]) || "لم تختر أي مركز";
+  const types = names(user.types, TEST_TYPES, (t) => t.name_ar) || "لم تختر أي نوع";
+  const every = `كل ${user.interval} ${user.interval > 10 ? "دقيقة" : "دقائق"}`;
+  const state = user.active ? `🟢 <b>تعمل</b> · ${every}` : `🔴 <b>متوقفة</b> · ${every}`;
+  return `📊 <b>حالة المراقبة</b>\n<blockquote>${state}\n${R}📍 ${esc(centres)}\n${R}📝 ${esc(types)}</blockquote>\n<b>آخر فحص</b>\n${lastCheckQuote(last, now)}`;
+}

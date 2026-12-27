@@ -1,15 +1,19 @@
 // ===== منطق البوت: الأوامر والأزرار ونظام الموافقة =====
-import { CENTERS, TEST_TYPES, INTERVALS } from "./config.js";
+import { TEST_TYPES, INTERVALS } from "./config.js";
 import { getUser, putUser, newUser, isOwner, getLastStatus } from "./store.js";
 import { sendMessage, answerCallback, editMarkup } from "./telegram.js";
+import { fmtStatus, fmtLastCheck } from "./format.js";
+import { WELCOME_TEXT, sendWelcome } from "./welcome.js";
+import { visibleCenters, activeChoices } from "./centers.js";
 
 // بناء لوحة الأزرار حسب إعدادات المستخدم
-function buildMenu(user, owner, env) {
+async function buildMenu(user, owner, env) {
+  const centers = await visibleCenters(env);
   const mark = (on) => (on ? "✅" : "☐");
 
   const centreRows = [];
-  for (let i = 0; i < CENTERS.length; i += 2) {
-    const row = CENTERS.slice(i, i + 2).map((c) => ({
+  for (let i = 0; i < centers.length; i += 2) {
+    const row = centers.slice(i, i + 2).map((c) => ({
       text: `${mark(user.centres.includes(c.id))} ${c.name_ar.split("—")[0].trim()}`,
       callback_data: `c:${c.id}`,
     }));
@@ -39,33 +43,11 @@ function buildMenu(user, owner, env) {
   return { inline_keyboard: rows };
 }
 
-function formatLastStatus(last) {
-  if (!last) {
-    return "📊 <b>آخر تحديث لحالة الفحص</b>\nلم يتم إجراء أي فحص بعد.";
-  }
-  const timeStr = new Intl.DateTimeFormat("ar-DZ-u-nu-latn", {
-    timeZone: "Africa/Algiers",
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(new Date(last.at));
-  return `📊 <b>آخر تحديث لحالة الفحص</b>\n${last.text}\n🕒 آخر فحص: <code>${timeStr}</code>`;
-}
-
 const MENU_TEXT =
   "⚙️ <b>الإعدادات</b>\nاختر المراكز ونوع الاختبار، ثم اضغط «ابدأ المراقبة».\n✅ = مُفعّل";
 
-const WELCOME_TEXT = [
-  "👋 <b>مرحباً بك في بوت مراقبة مواعيد IELTS (الجزائر)</b>",
-  "",
-  "يقوم هذا البوت بمراقبة المواعيد العامة في بوابة <b>British Council</b> الرسمية بشكل دوري، وإرسال تنبيه فوري لك عند ظهور موعد جديد.",
-  "<i>ملاحظة: البوت للتنبيه فقط، والحجز يتم بيدك مباشرة من الموقع الرسمي.</i>",
-].join("\n");
-
 async function showMenu(env, chatId, user, owner) {
-  await sendMessage(env.BOT_TOKEN, chatId, MENU_TEXT, { reply_markup: buildMenu(user, owner, env) });
+  await sendMessage(env.BOT_TOKEN, chatId, MENU_TEXT, { reply_markup: await buildMenu(user, owner, env) });
 }
 
 export async function handleUpdate(update, env) {
@@ -90,9 +72,7 @@ async function handleMessage(msg, env) {
         await sendMessage(env.BOT_TOKEN, env.OWNER_ID,
           `👤 طلب جديد للانضمام\nالاسم: <b>${user.name || "—"}</b>\nالمعرّف: @${user.username || "—"} · ID <code>${user.id}</code>\nافتح «لوحة الإدارة» للقبول أو الرفض.`);
       }
-      const contact = env.OWNER_USERNAME ? `@${env.OWNER_USERNAME}` : "@devvbox";
-      return sendMessage(env.BOT_TOKEN, from.id,
-        `${WELCOME_TEXT}\n\n⏳ تم استلام طلب انضمامك وهو الآن معلق\nتواصل معنا لتأكيد حقوق الاشتراك\n➡️ 0.5$ USDT (BEP 20)\n<code>0x85f1436b442027c1097245ad70150cf7272b7bbc</code>\n${contact}`);
+      return sendWelcome(env, from.id);
     }
     await sendMessage(env.BOT_TOKEN, from.id, WELCOME_TEXT);
   }
@@ -110,10 +90,8 @@ async function handleMessage(msg, env) {
     return showMenu(env, from.id, user, owner);
   }
   if (text === "/status") {
-    const centres = user.centres.length ? user.centres.join("، ") : "لا شيء";
     const last = await getLastStatus(env);
-    return sendMessage(env.BOT_TOKEN, from.id,
-      `الحالة: <b>${user.active ? "يراقب الآن ✅" : "متوقف"}</b>\nالمراكز: ${centres}\nالأنواع: ${user.types.join("، ")}\nالوتيرة: كل ${user.interval} دقائق\n\n${formatLastStatus(last)}`);
+    return sendMessage(env.BOT_TOKEN, from.id, fmtStatus({ ...user, centres: await activeChoices(env, user.centres) }, last));
   }
 
   // أي رسالة أخرى → اعرض القائمة
@@ -132,7 +110,7 @@ async function handleCallback(cq, env) {
   if (data === "status") {
     // يعرض آخر حالة محفوظة أُرسلت للمالك دون إجراء أي طلب جديد للموقع
     const last = await getLastStatus(env);
-    await sendMessage(env.BOT_TOKEN, from.id, formatLastStatus(last));
+    await sendMessage(env.BOT_TOKEN, from.id, fmtLastCheck(last));
     return answerCallback(env.BOT_TOKEN, cq.id, "تم عرض آخر حالة");
   }
 
@@ -140,8 +118,13 @@ async function handleCallback(cq, env) {
 
   if (data.startsWith("c:")) {
     const id = data.slice(2);
-    toggle(user.centres, id);
-    note = "تم";
+    // زر قديم لولاية أُخفيت: نحدّث الأزرار دون تغيير الاختيار
+    if ((await visibleCenters(env)).some((c) => c.id === id)) {
+      toggle(user.centres, id);
+      note = "تم";
+    } else {
+      note = "هذه الولاية غير متوفرة حاليا";
+    }
   } else if (data.startsWith("t:")) {
     const id = data.slice(2);
     toggle(user.types, id);
@@ -151,7 +134,7 @@ async function handleCallback(cq, env) {
     user.interval = INTERVALS[(i + 1) % INTERVALS.length];
     note = `كل ${user.interval} دقائق`;
   } else if (data === "go") {
-    if (user.centres.length === 0) {
+    if ((await activeChoices(env, user.centres)).length === 0) {
       return answerCallback(env.BOT_TOKEN, cq.id, "اختر مركزا واحدا على الأقل");
     }
     user.active = true;
@@ -159,7 +142,7 @@ async function handleCallback(cq, env) {
   }
 
   await putUser(env, user);
-  await editMarkup(env.BOT_TOKEN, from.id, cq.message.message_id, buildMenu(user, owner, env));
+  await editMarkup(env.BOT_TOKEN, from.id, cq.message.message_id, await buildMenu(user, owner, env));
   return answerCallback(env.BOT_TOKEN, cq.id, note);
 }
 
