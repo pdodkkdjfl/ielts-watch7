@@ -2,7 +2,7 @@
 import { TEST_TYPES, INTERVALS } from "./config.js";
 import { getUser, putUser, newUser, isOwner, getLastStatus } from "./store.js";
 import { sendMessage, answerCallback, editMarkup } from "./telegram.js";
-import { fmtStatus, fmtLastCheck } from "./format.js";
+import { fmtStatus, fmtLastCheck, fmtStarted } from "./format.js";
 import { WELCOME_TEXT, sendWelcome } from "./welcome.js";
 import { visibleCenters, activeChoices } from "./centers.js";
 
@@ -115,6 +115,7 @@ async function handleCallback(cq, env) {
   }
 
   let note = "";
+  let started = false;
 
   if (data.startsWith("c:")) {
     const id = data.slice(2);
@@ -137,13 +138,20 @@ async function handleCallback(cq, env) {
     if ((await activeChoices(env, user.centres)).length === 0) {
       return answerCallback(env.BOT_TOKEN, cq.id, "اختر مركزا واحدا على الأقل");
     }
+    if (user.types.length === 0) {
+      return answerCallback(env.BOT_TOKEN, cq.id, "اختر نوع اختبار واحدا على الأقل");
+    }
+    started = !user.active; // لا نكرر الرسالة إن كانت المراقبة تعمل أصلا
     user.active = true;
     note = "بدأت المراقبة ✅";
   }
 
   await putUser(env, user);
   await editMarkup(env.BOT_TOKEN, from.id, cq.message.message_id, await buildMenu(user, owner, env));
-  return answerCallback(env.BOT_TOKEN, cq.id, note);
+  await answerCallback(env.BOT_TOKEN, cq.id, note);
+  if (started) {
+    await sendMessage(env.BOT_TOKEN, from.id, fmtStarted({ ...user, centres: await activeChoices(env, user.centres) }));
+  }
 }
 
 function toggle(arr, id) {
