@@ -92,7 +92,7 @@ async function handleMessage(msg, env) {
       }
       const contact = env.OWNER_USERNAME ? `@${env.OWNER_USERNAME}` : "@devvbox";
       return sendMessage(env.BOT_TOKEN, from.id,
-        `${WELCOME_TEXT}\n\n⏳ تم استلام طلب انضمامك وهو الآن معلق\nتواصل معنا لتأكيد حقوق الاشتراك\n➡️ 0.5$\nBEP 20\n<code>0x85f1436b442027c1097245ad70150cf7272b7bbc</code>\n${contact}`);
+        `${WELCOME_TEXT}\n\n⏳ تم استلام طلب انضمامك وهو الآن معلق\nتواصل معنا لتأكيد حقوق الاشتراك\n➡️ 0.5$ USDT (BEP 20)\n<code>0x85f1436b442027c1097245ad70150cf7272b7bbc</code>\n${contact}`);
     }
     await sendMessage(env.BOT_TOKEN, from.id, WELCOME_TEXT);
   }
