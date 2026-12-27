@@ -1,4 +1,5 @@
 // ===== دالة المراقبة التي تعمل على جدول الـ Cron =====
+import { launch } from "@cloudflare/playwright";
 import { CENTERS, TEST_TYPES, EXAM_API, WRITING_FORMAT, OFFICIAL_BOOKING_URL } from "./config.js";
 import { listUsers, getSeen, putSeen } from "./store.js";
 import { sendMessage } from "./telegram.js";
@@ -7,13 +8,11 @@ const centerById = (id) => CENTERS.find((c) => c.id === id);
 const typeById = (id) => TEST_TYPES.find((t) => t.id === id);
 
 // ---------------------------------------------------------------------------
-// قراءة المواعيد المتاحة لمركز+نوع عبر الطلب العام (POST) للبوابة.
-// لا تسجيل دخول، لا كوكي مزوّر، وبوتيرة هادئة. إن ردّت البوابة 403/429 (رفض
-// الوصول الآلي) نتوقف بهدوء ولا نلتف على الحماية — هذا هو الخط المتفق عليه.
-//
-// تُرجع: { ok, blocked?, slots: [{ key, date, time, venue, fee }] }
+// قراءة المواعيد عبر جلسة Playwright عامة إلى صفحة الحجز الرسمية، ثم استدعاء
+// نقطة المواعيد العامة من سياق الصفحة. لا تسجيل دخول ولا بيانات اعتماد أو كوكيز.
+// إن ظهر 403/429 نتوقف ولا نحاول تجاوز الرفض.
 // ---------------------------------------------------------------------------
-export async function fetchAvailability(center, type) {
+export async function fetchAvailability(page, center, type) {
   if (center.districtId == null) {
     // لم نحدّد districtId لهذا المركز بعد → نتخطّاه
     return { ok: true, slots: [] };
@@ -26,40 +25,41 @@ export async function fetchAvailability(center, type) {
     examModule: type.examModule,
   };
 
-  let res;
+  let result;
   try {
-    res = await fetch(EXAM_API, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "accept": "application/json, text/plain, */*",
-        "accept-language": "en-GB,en;q=0.8,ar;q=0.6",
-        "user-agent": "Mozilla/5.0 (IELTS-Watch; public availability check)",
-      },
-      body: JSON.stringify(body),
-      cf: { cacheTtl: 0 },
-    });
+    result = await page.evaluate(async ({ endpoint, payload }) => {
+      try {
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "accept": "application/json, text/plain, */*",
+            "accept-language": "en-GB,en;q=0.8,ar;q=0.6",
+          },
+          credentials: "omit",
+          cache: "no-store",
+          body: JSON.stringify(payload),
+        });
+        if (!response.ok) return { status: response.status, data: null };
+        return { status: response.status, data: await response.json() };
+      } catch (error) {
+        return { status: 0, error: String(error), data: null };
+      }
+    }, { endpoint: EXAM_API, payload: body });
   } catch (e) {
-    console.log("fetch failed", center.id, type.id, String(e));
+    console.log("Playwright page evaluation failed", center.id, type.id, String(e));
     return { ok: false, slots: [] };
   }
 
-  if (res.status === 403 || res.status === 429) {
-    console.log("blocked (stop, no bypass)", center.id, res.status);
+  if (result.status === 403 || result.status === 429) {
+    console.log("blocked (stop, no bypass)", center.id, result.status);
     return { ok: false, blocked: true, slots: [] };
   }
-  if (!res.ok) {
-    console.log("bad status", center.id, res.status);
+  if (result.status !== 200 || !result.data) {
+    console.log("availability request failed", center.id, result.status, result.error || "");
     return { ok: false, slots: [] };
   }
-
-  let data;
-  try {
-    data = await res.json();
-  } catch {
-    return { ok: false, slots: [] };
-  }
-  return { ok: true, slots: parseSlots(data) };
+  return { ok: true, slots: parseSlots(result.data) };
 }
 
 // محلّل الفتحات. الرد مصفوفة من كائنات المواعيد. الحقول الفعلية تُثبَّت عند
@@ -82,6 +82,53 @@ function parseSlots(data) {
     slots.push({ key: `${date}T${time}`, date: String(date), time: String(time), venue: String(venue), fee: String(fee) });
   }
   return slots;
+}
+
+/*
+ * التشغيل: جلسة واحدة لكل دورة Cron، ثم تُغلق دائما بعد انتهاء الفحص.
+ * ---------------------------------------------------------------------------
+ * تُرجع: { ok, blocked?, slots: [{ key, date, time, venue, fee }] }
+ */
+async function runPortalChecks(env, pairs) {
+  let browser;
+  let blocked = false;
+  const found = [];
+  try {
+    browser = await launch(env.BROWSER);
+    const page = await browser.newPage();
+    const response = await page.goto(OFFICIAL_BOOKING_URL, {
+      waitUntil: "domcontentloaded",
+      timeout: 20000,
+    });
+    if (!response) throw new Error("portal navigation returned no response");
+    if (response.status() === 403 || response.status() === 429) {
+      console.log("portal blocked (stop, no bypass)", response.status());
+      return { blocked: true, found };
+    }
+    if (!response.ok()) {
+      console.log("portal navigation failed", response.status());
+      return { blocked: false, found };
+    }
+
+    for (const { center, type } of pairs.values()) {
+      const result = await fetchAvailability(page, center, type);
+      if (result.blocked) {
+        blocked = true;
+        break; // لا نرسل طلبات أخرى بعد رفض البوابة
+      }
+      if (result.ok) found.push({ center, type, slots: result.slots });
+      await sleep(400);
+    }
+    return { blocked, found };
+  } catch (e) {
+    console.log("Playwright Browser Run failed", String(e));
+    return { blocked: false, found };
+  } finally {
+    if (browser) {
+      try { await browser.close(); }
+      catch (e) { console.log("browser close failed", String(e)); }
+    }
+  }
 }
 
 function fmtAlert(center, type, slot) {
@@ -115,12 +162,10 @@ export async function runWatch(env) {
     }
   }
 
-  let blockedCount = 0;
-  for (const { center, type } of pairs.values()) {
-    const { ok, blocked, slots } = await fetchAvailability(center, type);
-    if (blocked) blockedCount++;
-    if (!ok) continue;
+  if (pairs.size === 0) return;
 
+  const { blocked, found } = await runPortalChecks(env, pairs);
+  for (const { center, type, slots } of found) {
     const seen = await getSeen(env, center.id, type.id);
     const fresh = slots.filter((s) => !seen.has(s.key));
     if (fresh.length === 0) continue;
@@ -136,11 +181,10 @@ export async function runWatch(env) {
       seen.add(slot.key);
     }
     await putSeen(env, center.id, type.id, seen);
-    await sleep(400); // بوتيرة هادئة بين الطلبات
   }
 
-  // إن حُجبت كل الطلبات، نبلّغ المالك مرة (لا نلتف على الحماية)
-  if (blockedCount > 0 && blockedCount === pairs.size && env.OWNER_ID) {
+  // عند أي رفض، نبلّغ المالك مرة خلال 24 ساعة ونتوقف دون التفاف على الحماية.
+  if (blocked && env.OWNER_ID) {
     const flag = await env.STATE.get("blocked_notified");
     if (!flag) {
       await sendMessage(token, env.OWNER_ID,

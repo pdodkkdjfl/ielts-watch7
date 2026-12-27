@@ -17,8 +17,8 @@
 
 ## 2) تثبيت الأدوات
 ```bash
-npm install -g wrangler
-wrangler login
+npm install
+npx wrangler login
 ```
 
 ## 3) إنشاء مخزن KV
@@ -39,7 +39,7 @@ wrangler secret put WEBHOOK_SECRET   # اكتب أي نص سري طويل من �
 
 ## 5) أول نشر
 ```bash
-wrangler deploy
+npx wrangler deploy
 ```
 سيظهر رابط مثل: `https://ielts-watch.<اسمك>.workers.dev`
 - ضعه في `wrangler.toml` عند `PUBLIC_BASE_URL`.
@@ -52,16 +52,16 @@ curl "https://api.telegram.org/bot<TOKEN>/setWebhook?url=<URL>/webhook&secret_to
 ```
 `<SECRET>` هو نفس `WEBHOOK_SECRET`.
 
-## 7) النقطة التقنية الوحيدة المتبقية: مصدر المواعيد
-`availabilityUrl` في `src/config.js` فارغ عمدا. لملئه بالطريقة النظيفة:
-1. افتح بوابة الحجز في المتصفح، اختر الجزائر + المدينة + نوع الاختبار (دون تسجيل دخول).
-2. افتح **DevTools > Network**، وشاهد المواعيد تُحمَّل.
-3. ابحث عن الطلب الذي يُرجع قائمة المواعيد (عادة JSON)، انسخ رابطه.
-4. ضعه في `availabilityUrl` للمركز المناسب، واضبط `parseSlots` في `src/watch.js`
-   حسب شكل الرد الفعلي.
+## 7) الفحص عبر Playwright وCloudflare Browser Run
+يستخدم Worker الحزمة الرسمية `@cloudflare/playwright` لفتح صفحة الحجز العامة ثم
+قراءة نقطة المواعيد العامة. يتطلب ذلك تفعيل Browser Run في حساب Cloudflare؛ إعداد
+الـbinding موجود في `wrangler.toml`. لا تُستخدم بيانات دخول أو كوكيز، ولا تُخفى
+الأتمتة ولا تُتجاوز الحماية. إذا أعادت البوابة 403 أو 429 يتوقف الفحص ويُبلّغ
+المالك؛ لا يمكن ضمان إتاحة المواعيد إذا رفض الموقع جلسات Browser Run.
 
-> هذا هو نفس الطلب الذي يراه أي زائر؛ لا حساب ولا تجاوز حماية. إن كان خلف حماية
-> ترفض الآلات، نتوقف ونفكّر في طريقة مسموحة أخرى.
+الجدولة الافتراضية في هذا المستودع كل 10 دقائق. صفحة Cloudflare الرسمية تذكر أن
+Browser Run قد يُعرَف كطلب آلي، وأن تغيير User-Agent لا يتجاوز حماية المواقع:
+https://developers.cloudflare.com/browser-run/playwright/
 
 ## 8) التجربة
 - أرسل `/start` للبوت كمالك → سترى الإعدادات + زر «لوحة الإدارة».
@@ -83,6 +83,7 @@ public/admin.html    واجهة الإدارة (Mini App)
 ```
 
 ## ملاحظات
-- أدنى وتيرة Cron في Cloudflare دقيقة واحدة؛ الافتراضي هنا كل 5 دقائق.
+- الفحص المجدول هنا كل 10 دقائق.
+- تشغيل Browser Run يخضع لتوفره وحدوده في حساب Cloudflare.
 - الطبقة المجانية تكفي هذا الحجم بسهولة (Workers + KV + Cron).
 - لا تضع التوكن أو الأسرار في git أبدا.

@@ -1,6 +1,7 @@
 name = "ielts-watch"
 main = "src/index.js"
-compatibility_date = "2024-11-01"
+compatibility_date = "2025-09-15"
+compatibility_flags = ["nodejs_compat"]
 
 # ملفات الـ Mini App (واجهة الإدارة) تُقدَّم تلقائيا من مجلد public
 [assets]
@@ -12,9 +13,13 @@ binding = "ASSETS"
 binding = "STATE"
 id = "bc1877c4bfe54e53834f41d7ef557c7c"
 
-# المراقبة الدورية — كل 5 دقائق (أدنى وتيرة مسموحة في Cloudflare هي دقيقة واحدة)
+# Browser Run عبر Cloudflare Playwright
+[browser]
+binding = "BROWSER"
+
+# المراقبة الدورية — كل 10 دقائق حسب اختيار المستخدم
 [triggers]
-crons = ["*/5 * * * *"]
+crons = ["*/10 * * * *"]
 
 [vars]
 # اسم المستخدم المالك (احتياطي). الأفضل ضبط OWNER_ID الرقمي لاحقا لأن اسم المستخدم قد يتغيّر.
