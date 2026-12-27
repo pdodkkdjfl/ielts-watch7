@@ -48,12 +48,19 @@
   .act.test{background:rgba(129,140,248,.18);color:#c7d2fe;}
   .act:disabled{opacity:.5;}
   #msg{text-align:center;font-size:13.5px;margin-top:12px;min-height:20px;color:var(--ok);} #msg.bad{color:var(--red);}
+  .tabs{flex-wrap:wrap;} .tab{flex:1 1 40%;}
+  .sw{width:50px;height:29px;border-radius:99px;border:none;background:#33415c;position:relative;cursor:pointer;flex:0 0 auto;transition:background .15s;}
+  .sw::after{content:"";position:absolute;top:3px;right:3px;width:23px;height:23px;border-radius:50%;background:#fff;transition:transform .15s;}
+  .sw[aria-checked=true]{background:var(--teal);} .sw[aria-checked=true]::after{transform:translateX(-21px);}
+  .sw:disabled{opacity:.6;}
+  .uinfo span.wn{color:var(--warn);}
+  .note{font-size:12.5px;color:var(--mut);line-height:1.8;margin:12px 2px;}
   [hidden]{display:none!important;}
 </style>
 </head>
 <body>
   <h1>🔐 لوحة الإدارة</h1>
-  <p class="sub">إدارة المستخدمين ورسالة الافتتاح — خاصة بك وحدك</p>
+  <p class="sub">إدارة البوت — خاصة بك وحدك</p>
 
   <div class="stats" id="stats">
     <div class="stat ok"><div class="n" id="c-approved">—</div><div class="l">مقبول</div></div>
@@ -65,9 +72,16 @@
     <div class="tab active" data-tab="pending">قيد الانتظار</div>
     <div class="tab" data-tab="approved">المقبولون</div>
     <div class="tab" data-tab="welcome">👋 الافتتاح</div>
+    <div class="tab" data-tab="centers">📍 الولايات</div>
   </div>
 
   <div id="list"></div>
+
+  <div id="centers" hidden>
+    <p class="note">اختر الولايات التي تظهر للمستخدمين في الإعدادات. الإخفاء لا يوقف تنبيهات من اختار الولاية سابقا.</p>
+    <div id="c-list"></div>
+    <div id="c-msg" class="err" hidden></div>
+  </div>
 
   <div id="welcome" hidden>
     <div class="lb">نص رسالة الافتتاح</div>
@@ -114,8 +128,10 @@ function render(){
   const list = document.getElementById("list");
   const isWelcome = tab === "welcome";
   document.getElementById("welcome").hidden = !isWelcome;
-  document.getElementById("stats").hidden = list.hidden = isWelcome;
+  document.getElementById("centers").hidden = tab !== "centers";
+  document.getElementById("stats").hidden = list.hidden = isWelcome || tab === "centers";
   if(isWelcome){ loadWelcome(); return; }
+  if(tab === "centers"){ loadCenters(); return; }
   const users = data[tab] || [];
   if(users.length === 0){ list.innerHTML = `<div class="empty">لا يوجد مستخدمون هنا</div>`; return; }
 
@@ -166,6 +182,36 @@ window.removeUser = (id)=>{
 };
 
 document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{ tab=t.dataset.tab; render(); });
+
+// ===== الولايات =====
+let centers = null;
+async function apiCenters(body){
+  const r = await fetch("/api/centers", { method: body ? "POST" : "GET",
+    headers:{ "x-init-data": initData, "content-type":"application/json" }, body: body && JSON.stringify(body) });
+  if(!r.ok) throw new Error(r.status === 401 ? "انتهت الجلسة. أغلق اللوحة وافتحها من جديد." : "تعذّر الحفظ أو التحميل. حاول مرة أخرى.");
+  return r.json();
+}
+function centersError(text){ const m = document.getElementById("c-msg"); m.hidden = !text; m.textContent = text || ""; }
+function drawCenters(busy){
+  document.getElementById("c-list").innerHTML = centers.map(c=>`
+    <div class="uc urow"><div class="uinfo"><b>${esc(c.name.split("—")[0].trim())}</b>
+      <span>${esc((c.name.split("—")[1] || "").trim())}</span>
+      ${c.monitored ? "" : '<span class="wn">⚠️ غير مراقبة: رقم المركز ناقص</span>'}</div>
+      <button class="sw" role="switch" aria-checked="${c.visible}" aria-label="${esc(c.name)}" ${busy ? "disabled" : ""}
+        onclick="toggleCenter('${c.id}')"></button></div>`).join("");
+}
+async function loadCenters(){
+  if(centers) return;
+  try{ centers = (await apiCenters()).centers; centersError(); drawCenters(); } catch(e){ centersError(e.message); }
+}
+window.toggleCenter = async (id)=>{
+  const before = centers;
+  centers = centers.map(c=> c.id === id ? { ...c, visible: !c.visible } : c);
+  drawCenters(true); centersError();
+  try{ await apiCenters({ visible: Object.fromEntries(centers.map(c=>[c.id, c.visible])) }); tg?.HapticFeedback?.impactOccurred("light"); }
+  catch(e){ centers = before; centersError(e.message); }
+  drawCenters();
+};
 
 // ===== محرر رسالة الافتتاح =====
 const $ = (id)=>document.getElementById(id);

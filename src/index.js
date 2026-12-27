@@ -6,6 +6,7 @@ import { listUsers, getUser, putUser, deleteUser, isOwner } from "./store.js";
 import { verifyInitData } from "./telegram.js";
 import { sendMessage } from "./telegram.js";
 import { defaultWelcome, getCustomWelcome, saveWelcome, resetWelcome, welcomeError } from "./welcome.js";
+import { listCenters, saveVisibility, isMonitored } from "./centers.js";
 
 export default {
   async fetch(request, env, ctx) {
@@ -98,6 +99,16 @@ async function handleApi(url, request, env) {
     await deleteUser(env, user.id);
     await sendMessage(env.BOT_TOKEN, user.id, "⛔ تم إيقاف اشتراكك في البوت. لطلب الانضمام من جديد أرسل /start.");
     return json({ ok: true });
+  }
+
+  // إظهار/إخفاء الولايات
+  if (url.pathname === "/api/centers" && request.method === "GET") {
+    const centers = await listCenters(env);
+    return json({ centers: centers.map((c) => ({ id: c.id, name: c.name_ar, visible: c.visible, monitored: isMonitored(c) })) });
+  }
+  if (url.pathname === "/api/centers" && request.method === "POST") {
+    const { visible } = await request.json();
+    return (await saveVisibility(env, visible)) ? json({ ok: true }) : json({ error: "bad request" }, 400);
   }
 
   // رسالة الافتتاح: قراءة / حفظ / تجربة / استرجاع

@@ -1,17 +1,19 @@
 // ===== منطق البوت: الأوامر والأزرار ونظام الموافقة =====
-import { CENTERS, TEST_TYPES, INTERVALS } from "./config.js";
+import { TEST_TYPES, INTERVALS } from "./config.js";
 import { getUser, putUser, newUser, isOwner, getLastStatus } from "./store.js";
 import { sendMessage, answerCallback, editMarkup } from "./telegram.js";
 import { fmtStatus, fmtLastCheck } from "./format.js";
 import { WELCOME_TEXT, sendWelcome } from "./welcome.js";
+import { visibleCenters, activeChoices } from "./centers.js";
 
 // بناء لوحة الأزرار حسب إعدادات المستخدم
-function buildMenu(user, owner, env) {
+async function buildMenu(user, owner, env) {
+  const centers = await visibleCenters(env);
   const mark = (on) => (on ? "✅" : "☐");
 
   const centreRows = [];
-  for (let i = 0; i < CENTERS.length; i += 2) {
-    const row = CENTERS.slice(i, i + 2).map((c) => ({
+  for (let i = 0; i < centers.length; i += 2) {
+    const row = centers.slice(i, i + 2).map((c) => ({
       text: `${mark(user.centres.includes(c.id))} ${c.name_ar.split("—")[0].trim()}`,
       callback_data: `c:${c.id}`,
     }));
@@ -45,7 +47,7 @@ const MENU_TEXT =
   "⚙️ <b>الإعدادات</b>\nاختر المراكز ونوع الاختبار، ثم اضغط «ابدأ المراقبة».\n✅ = مُفعّل";
 
 async function showMenu(env, chatId, user, owner) {
-  await sendMessage(env.BOT_TOKEN, chatId, MENU_TEXT, { reply_markup: buildMenu(user, owner, env) });
+  await sendMessage(env.BOT_TOKEN, chatId, MENU_TEXT, { reply_markup: await buildMenu(user, owner, env) });
 }
 
 export async function handleUpdate(update, env) {
@@ -89,7 +91,7 @@ async function handleMessage(msg, env) {
   }
   if (text === "/status") {
     const last = await getLastStatus(env);
-    return sendMessage(env.BOT_TOKEN, from.id, fmtStatus(user, last));
+    return sendMessage(env.BOT_TOKEN, from.id, fmtStatus({ ...user, centres: await activeChoices(env, user.centres) }, last));
   }
 
   // أي رسالة أخرى → اعرض القائمة
@@ -116,8 +118,13 @@ async function handleCallback(cq, env) {
 
   if (data.startsWith("c:")) {
     const id = data.slice(2);
-    toggle(user.centres, id);
-    note = "تم";
+    // زر قديم لولاية أُخفيت: نحدّث الأزرار دون تغيير الاختيار
+    if ((await visibleCenters(env)).some((c) => c.id === id)) {
+      toggle(user.centres, id);
+      note = "تم";
+    } else {
+      note = "هذه الولاية غير متوفرة حاليا";
+    }
   } else if (data.startsWith("t:")) {
     const id = data.slice(2);
     toggle(user.types, id);
@@ -127,7 +134,7 @@ async function handleCallback(cq, env) {
     user.interval = INTERVALS[(i + 1) % INTERVALS.length];
     note = `كل ${user.interval} دقائق`;
   } else if (data === "go") {
-    if (user.centres.length === 0) {
+    if ((await activeChoices(env, user.centres)).length === 0) {
       return answerCallback(env.BOT_TOKEN, cq.id, "اختر مركزا واحدا على الأقل");
     }
     user.active = true;
@@ -135,7 +142,7 @@ async function handleCallback(cq, env) {
   }
 
   await putUser(env, user);
-  await editMarkup(env.BOT_TOKEN, from.id, cq.message.message_id, buildMenu(user, owner, env));
+  await editMarkup(env.BOT_TOKEN, from.id, cq.message.message_id, await buildMenu(user, owner, env));
   return answerCallback(env.BOT_TOKEN, cq.id, note);
 }
 
