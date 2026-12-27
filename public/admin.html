@@ -45,13 +45,22 @@
   .fmt{display:flex;gap:4px;padding:7px 9px;border-bottom:1px solid var(--line);}
   .fmt button{width:44px;height:38px;border-radius:8px;display:grid;place-items:center;font-size:16px;} .fmt button:active{background:var(--line);}
   .fmt .ic{width:20px;height:20px;}
-  #ed,#pv{padding:14px 16px 18px;min-height:200px;line-height:1.85;outline:none;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;}
-  #pv{background:var(--card);border-radius:16px 16px 16px 4px;min-height:60px;}
-  #ed blockquote,#pv blockquote{border-inline-start:3px solid var(--acc);background:var(--line);border-radius:6px;padding:4px 10px;margin:4px 0;}
-  #ed code,#pv code{color:var(--acc);font-family:monospace;}
+  #ed,.bub{padding:14px 16px 18px;min-height:200px;line-height:1.85;outline:none;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;}
+  .bub{background:var(--card);border-radius:16px 16px 16px 4px;min-height:60px;}
+  #ed blockquote,.bub blockquote{border-inline-start:3px solid var(--acc);background:var(--line);border-radius:6px;padding:4px 10px;margin:4px 0;}
+  #ed code,.bub code{color:var(--acc);font-family:monospace;}
   .save{display:block;width:100%;background:var(--acc);color:var(--on-acc);border-radius:13px;padding:13px;font-weight:700;font-size:16px;margin-top:14px;}
   .two{display:flex;justify-content:space-around;margin-top:4px;} .two button{padding:12px;font-size:14.5px;font-weight:600;color:var(--mut);} .two .t{color:var(--acc);}
   #msg{text-align:center;font-size:13.5px;line-height:1.7;min-height:24px;color:var(--mut);} #msg.bad{color:var(--red);}
+
+  .day{font-size:13px;font-weight:600;color:var(--mut);margin:16px 6px 8px;}
+  .pick{width:100%;text-align:start;} .pick.row+.pick.row::before{right:50px;}
+  .ck{width:24px;height:24px;border-radius:8px;border:2px solid var(--mut);display:grid;place-items:center;flex:none;color:transparent;}
+  .ck .ic{width:16px;height:16px;stroke-width:3;}
+  .pick[aria-checked=true] .ck{background:var(--acc);border-color:var(--acc);color:var(--on-acc);}
+  .tag{font-size:12.5px;color:var(--mut);background:var(--line);border-radius:7px;padding:3px 9px;flex:none;}
+  .dock{position:sticky;bottom:calc(78px + env(safe-area-inset-bottom));} .dock .save{box-shadow:0 8px 24px rgba(0,0,0,.35);}
+  .status{text-align:center;font-size:13.5px;line-height:1.7;min-height:24px;color:var(--mut);} .status.bad{color:var(--red);}
 
   .sw{width:50px;height:30px;border-radius:99px;background:var(--line);position:relative;flex:none;transition:background .15s;}
   .sw::after{content:"";position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s;}
@@ -66,7 +75,7 @@
 </style>
 </head>
 <body>
-<svg hidden><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol><symbol id="i-us" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.6c1.900.9 3 2.900 3 5.400"/></symbol><symbol id="i-ms" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4.500 4v-4H4z"/><path d="M8 9.200h8M8 12.200h5"/></symbol><symbol id="i-pn" viewBox="0 0 24 24"><path d="M12 21s7-6.200 7-11.500a7 7 0 1 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol><symbol id="i-se" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></symbol><symbol id="i-q" viewBox="0 0 24 24"><path d="M5 5v14M10 8h9M10 12h9M10 16h5"/></symbol><symbol id="i-cp" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></symbol></svg>
+<svg hidden><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol><symbol id="i-us" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.6c1.900.9 3 2.900 3 5.400"/></symbol><symbol id="i-ms" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4.500 4v-4H4z"/><path d="M8 9.200h8M8 12.200h5"/></symbol><symbol id="i-pn" viewBox="0 0 24 24"><path d="M12 21s7-6.200 7-11.500a7 7 0 1 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol><symbol id="i-se" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></symbol><symbol id="i-q" viewBox="0 0 24 24"><path d="M5 5v14M10 8h9M10 12h9M10 16h5"/></symbol><symbol id="i-cp" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></symbol><symbol id="i-ca" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8.5 15l2.3 2.3 4.2-4.6"/></symbol></svg>
 <main>
   <section id="p-users">
     <div class="seg" role="tablist">
@@ -76,6 +85,24 @@
     <label class="search" id="search" hidden><svg class="ic" aria-hidden="true"><use href="#i-se"/></svg><input id="q" type="search" placeholder="ابحث بالاسم أو المعرّف" autocomplete="off"></label>
     <div class="error" id="u-err" role="alert" hidden></div>
     <div id="list"></div>
+  </section>
+
+  <section id="p-found" hidden>
+    <div id="f-pick">
+      <h2>المواعيد المرصودة</h2>
+      <p class="hint">مواعيد جلبها البوت فعلا من الموقع الرسمي. اختر ما تريد إرساله للمشتركين (10 كحد أقصى).</p>
+      <div id="f-list"></div>
+      <div class="error" id="f-err" role="alert" hidden></div>
+      <div class="dock" id="f-dock" hidden><button class="save" id="f-next"></button></div>
+    </div>
+    <div id="f-send" hidden>
+      <h2>إرسال للمشتركين</h2>
+      <p class="hint">هكذا ستصل الرسالة إلى كل مشترك مقبول.</p>
+      <div class="bub" id="f-pv" dir="rtl"></div>
+      <button class="save" id="f-go"></button>
+      <div class="two"><button class="t" id="f-test">أرسل تجربة لي</button><button id="f-back">رجوع</button></div>
+      <div class="status" id="f-msg" role="status"></div>
+    </div>
   </section>
 
   <section id="p-welcome" hidden>
@@ -92,7 +119,7 @@
       </div>
       <div id="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="نص رسالة الافتتاح" dir="auto" spellcheck="false"></div>
     </div>
-    <div id="v-preview" hidden><div id="pv" dir="auto"></div></div>
+    <div id="v-preview" hidden><div id="pv" class="bub" dir="auto"></div></div>
     <button class="save" id="w-save">حفظ</button>
     <div class="two"><button class="t" id="w-test">أرسل تجربة لي</button><button id="w-reset">استرجاع الأصل</button></div>
     <div id="msg" role="status"></div>
@@ -107,6 +134,7 @@
 </main>
 <nav>
   <button data-page="users"><svg class="ic" aria-hidden="true"><use href="#i-us"/></svg>المستخدمون</button>
+  <button data-page="found"><svg class="ic" aria-hidden="true"><use href="#i-ca"/></svg>المواعيد</button>
   <button data-page="welcome"><svg class="ic" aria-hidden="true"><use href="#i-ms"/></svg>الافتتاح</button>
   <button data-page="centers"><svg class="ic" aria-hidden="true"><use href="#i-pn"/></svg>الولايات</button>
 </nav>
@@ -132,11 +160,12 @@ theme(); tg?.onEvent?.("themeChanged", theme);
 
 // ===== التنقل =====
 function openPage(page){
-  for(const p of ["users","welcome","centers"]) $("p-"+p).hidden = p !== page;
+  for(const p of ["users","found","welcome","centers"]) $("p-"+p).hidden = p !== page;
   all("nav button").forEach(b=> b.dataset.page === page ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   scrollTo(0,0);
   if(page === "welcome") loadWelcome();
   if(page === "centers") loadCenters();
+  if(page === "found") loadFound();
 }
 all("nav button").forEach(b=> b.onclick = ()=>openPage(b.dataset.page));
 document.addEventListener("focusin", (e)=>document.body.classList.toggle("typing", e.target.id === "ed" || e.target.id === "q"));
@@ -220,6 +249,95 @@ $("list").onclick = (e)=>{
   else if(kind === "approve") change(kind, u, from);
   else ask(kind === "reject" ? `رفض طلب ${name}؟ لن يظهر في اللوحة بعد ذلك.` : `إزالة ${name} من البوت؟ ستتوقف تنبيهاته وتُحذف إعداداته.`,
     (yes)=> yes && change(kind, u, from));
+};
+
+// ===== المواعيد المرصودة =====
+let found = [], picked = new Set(), sending = false;
+async function apiFound(path, body){
+  const r = await fetch("/api/found" + path, { method: body ? "POST" : "GET",
+    headers:{ "x-init-data": initData, "content-type":"application/json" }, body: body && JSON.stringify(body) });
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(r.status === 401 ? "انتهت الجلسة. أغلق اللوحة وافتحها من جديد." : j.error && r.status !== 400 ? j.error : "تعذّر تنفيذ الطلب. حاول مرة أخرى.");
+  return j;
+}
+function fSay(text, bad){ $("f-msg").textContent = text || ""; $("f-msg").classList.toggle("bad", !!bad); }
+function fStep(send){ $("f-test").disabled = $("f-back").disabled = false; $("f-pick").hidden = send; $("f-send").hidden = !send; scrollTo(0,0); }
+
+const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone:"Africa/Algiers" });
+const timeFmt = new Intl.DateTimeFormat("en-GB", { timeZone:"Africa/Algiers", hour:"2-digit", minute:"2-digit" });
+function dayLabel(at){
+  if(!at) return "رُصدت قبل التحديث (دون وقت الرصد)";
+  const d = dayFmt.format(at);
+  if(d === dayFmt.format(Date.now())) return "اليوم";
+  if(d === dayFmt.format(Date.now() - 864e5)) return "أمس";
+  return "رُصدت يوم " + d.split("-").reverse().join("/");
+}
+function drawFound(){
+  if(!found.length){ $("f-list").innerHTML = '<div class="empty">لم يرصد البوت أي موعد بعد.<br>ستظهر المواعيد هنا تلقائيا عند رصدها.</div>'; $("f-dock").hidden = true; return; }
+  const groups = new Map();
+  for(const x of found){ const d = dayLabel(x.at); groups.set(d, [...(groups.get(d) || []), x]); }
+  $("f-list").innerHTML = [...groups].map(([d, items])=>`<div class="day">${esc(d)}</div><div class="group">${items.map(x=>`
+    <button class="row pick" role="checkbox" data-id="${esc(x.id)}" aria-checked="${picked.has(x.id)}">
+      <span class="ck">${icon("ok")}</span>
+      <span class="who"><b>${esc(x.date)}</b><small>${esc(x.city)}${x.time ? ` · <bdi>${esc(x.time)}</bdi>` : ""}${x.at ? ` · رُصد ${timeFmt.format(x.at)}` : ""}</small></span>
+      <span class="tag">${esc(x.type)}</span></button>`).join("")}</div>`).join("");
+  $("f-dock").hidden = !picked.size;
+  $("f-next").textContent = `معاينة وإرسال (${picked.size})`;
+}
+async function loadFound(){
+  if(sending) return;
+  fStep(false); showError("f-err");
+  try{
+    found = (await apiFound("")).items;
+    picked = new Set([...picked].filter(id=>found.some(x=>x.id === id)));
+    drawFound();
+  }catch(e){ showError("f-err", e.message); }
+}
+$("f-list").onclick = (e)=>{
+  const row = e.target.closest(".pick"); if(!row) return;
+  const id = row.dataset.id; showError("f-err");
+  if(picked.has(id)) picked.delete(id);
+  else if(picked.size >= 10) return showError("f-err", "يمكنك اختيار 10 مواعيد كحد أقصى.");
+  else picked.add(id);
+  row.setAttribute("aria-checked", picked.has(id));
+  $("f-dock").hidden = !picked.size;
+  $("f-next").textContent = `معاينة وإرسال (${picked.size})`;
+};
+const goLabel = ()=>{ const n = users?.approved.length || 0; $("f-go").textContent = `إرسال إلى المشتركين (${n})`; $("f-go").disabled = !n; };
+$("f-next").onclick = async ()=>{
+  $("f-next").disabled = true; showError("f-err");
+  try{ $("f-pv").innerHTML = toView((await apiFound("/preview", { ids:[...picked] })).text); fSay(""); goLabel(); fStep(true); }
+  catch(e){ showError("f-err", e.message); }
+  $("f-next").disabled = false;
+};
+$("f-back").onclick = ()=>fStep(false);
+$("f-test").onclick = async ()=>{
+  $("f-test").disabled = true; fSay("…");
+  try{ await apiFound("/test", { ids:[...picked] }); fSay("وصلتك التجربة في محادثة البوت."); } catch(e){ fSay(e.message, true); }
+  $("f-test").disabled = false;
+};
+$("f-go").onclick = ()=>{
+  const to = (users?.approved || []).map(u=>u.id), ids = [...picked];
+  ask(`إرسال الرسالة إلى ${to.length} من المشتركين؟ لا يمكن التراجع بعد الإرسال.`, async (yes)=>{
+    if(!yes || sending) return;
+    sending = true;
+    const btns = [$("f-go"), $("f-test"), $("f-back")]; btns.forEach(b=>b.disabled = true);
+    let sent = 0, failed = 0;
+    const sum = ()=>`وصلت إلى ${sent}` + (failed ? `، وفشلت مع ${failed} (غالبا أوقفوا البوت)` : "");
+    try{
+      for(let i = 0; i < to.length; i += 20){
+        fSay(`جارٍ الإرسال… ${i} من ${to.length}. لا تغلق اللوحة.`);
+        const r = await apiFound("/send", { ids, to: to.slice(i, i + 20) });
+        sent += r.sent; failed += r.failed;
+      }
+      picked.clear(); drawFound();
+      fSay(`تم الإرسال. ${sum()}.`); tg?.HapticFeedback?.notificationOccurred("success");
+      $("f-go").textContent = "تم الإرسال"; // يبقى معطلا لمنع الإرسال المكرر
+    }catch(e){
+      fSay(`توقف الإرسال: ${e.message} ${sum()}. قد يكون بعض المشتركين استلم الرسالة، فلا تُعد الإرسال مباشرة.`, true);
+    }
+    sending = false; $("f-back").disabled = false;
+  });
 };
 
 // ===== الولايات =====
