@@ -20,7 +20,7 @@ crons = ["*/5 * * * *"]
 # اسم المستخدم المالك (احتياطي). الأفضل ضبط OWNER_ID الرقمي لاحقا لأن اسم المستخدم قد يتغيّر.
 OWNER_USERNAME = "devvbox"
 OWNER_ID = ""            # ضع رقم حسابك في تيليغرام (من @userinfobot) — هذا هو التحقق الموثوق
-PUBLIC_BASE_URL = ""     # رابط الـ Worker بعد النشر، مثال: https://ielts-watch.<اسمك>.workers.dev
+PUBLIC_BASE_URL = "https://ielts-watch.mahdichahn.workers.dev"
 
 # الأسرار تُضبط بأمان بالأوامر التالية (لا تُكتب هنا ولا تُرفع إلى git):
 #   wrangler secret put BOT_TOKEN
