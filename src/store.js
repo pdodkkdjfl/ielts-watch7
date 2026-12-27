@@ -1,0 +1,61 @@
+// ===== طبقة التخزين على Cloudflare KV =====
+
+const uk = (id) => `user:${id}`;
+const sk = (centerId, typeId) => `seen:${centerId}:${typeId}`;
+
+export async function getUser(env, id) {
+  const raw = await env.STATE.get(uk(id));
+  return raw ? JSON.parse(raw) : null;
+}
+
+export async function putUser(env, user) {
+  await env.STATE.put(uk(user.id), JSON.stringify(user));
+}
+
+export async function listUsers(env) {
+  const out = [];
+  let cursor;
+  do {
+    const page = await env.STATE.list({ prefix: "user:", cursor });
+    for (const k of page.keys) {
+      const raw = await env.STATE.get(k.name);
+      if (raw) out.push(JSON.parse(raw));
+    }
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return out;
+}
+
+export function isOwner(env, id, username) {
+  if (env.OWNER_ID && String(id) === String(env.OWNER_ID)) return true;
+  if (env.OWNER_USERNAME && username &&
+      username.toLowerCase() === String(env.OWNER_USERNAME).toLowerCase()) return true;
+  return false;
+}
+
+// إنشاء مستخدم جديد بإعدادات افتراضية
+export function newUser(id, username, name, owner) {
+  return {
+    id,
+    username: username || "",
+    name: name || "",
+    status: owner ? "approved" : "pending", // المالك مقبول تلقائيا
+    centres: [],
+    types: ["academic", "general"],
+    interval: 5,
+    active: false,
+    created: Date.now(),
+  };
+}
+
+// المواعيد التي سبق التنبيه بها لمركز+نوع
+export async function getSeen(env, centerId, typeId) {
+  const raw = await env.STATE.get(sk(centerId, typeId));
+  return raw ? new Set(JSON.parse(raw)) : new Set();
+}
+
+export async function putSeen(env, centerId, typeId, set) {
+  // نحتفظ بآخر 400 قيمة فقط حتى لا ينمو المفتاح بلا حد
+  const arr = [...set].slice(-400);
+  await env.STATE.put(sk(centerId, typeId), JSON.stringify(arr));
+}

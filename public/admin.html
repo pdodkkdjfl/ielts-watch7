@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لوحة الإدارة</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{ --bg:#0f172a; --card:#1a2540; --line:#243150; --txt:#e2e8f0; --mut:#8291a9;
+         --teal:#14b8a6; --indigo:#818cf8; --warn:#fbbf24; --ok:#34d399; --red:#f87171; }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-font-smoothing:antialiased;}
+  body{font-family:"Noto Sans Arabic","Segoe UI",system-ui,sans-serif;
+       background:linear-gradient(180deg,#0f172a,#111c33);color:var(--txt);
+       min-height:100vh;padding:14px 16px 40px;}
+  h1{font-size:20px;font-weight:800;display:flex;align-items:center;gap:9px;}
+  .sub{font-size:12.5px;color:var(--mut);margin:4px 0 0;}
+  .stats{display:flex;gap:9px;margin:16px 0 6px;}
+  .stat{flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 6px;text-align:center;}
+  .stat .n{font-size:22px;font-weight:800;}
+  .stat .l{font-size:11px;color:var(--mut);margin-top:2px;}
+  .stat.warn .n{color:var(--warn);} .stat.ok .n{color:var(--ok);}
+  .tabs{display:flex;gap:8px;margin:12px 0 6px;}
+  .tab{flex:1;text-align:center;padding:10px;border-radius:11px;font-size:13.5px;font-weight:700;
+       background:var(--card);border:1px solid var(--line);color:var(--mut);cursor:pointer;}
+  .tab.active{background:rgba(129,140,248,.18);border-color:rgba(129,140,248,.5);color:#c7d2fe;}
+  .uc{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:13px 14px;margin-top:10px;}
+  .urow{display:flex;align-items:center;gap:11px;}
+  .uav{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);
+       display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;color:#fff;flex:0 0 auto;}
+  .uinfo{flex:1;} .uinfo b{font-size:15px;color:#f1f5f9;} .uinfo span{display:block;font-size:12px;color:var(--mut);margin-top:2px;}
+  .badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(251,191,36,.15);color:var(--warn);}
+  .acts{display:flex;gap:8px;margin-top:12px;}
+  .act{flex:1;text-align:center;padding:11px;border-radius:11px;font-size:14px;font-weight:800;border:none;cursor:pointer;}
+  .act.accept{background:var(--teal);color:#04201e;}
+  .act.reject{background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.4);color:var(--red);}
+  .empty{text-align:center;color:var(--mut);padding:40px 10px;font-size:14px;}
+  .err{background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.4);color:var(--red);
+       padding:14px;border-radius:12px;margin-top:16px;font-size:14px;line-height:1.6;}
+</style>
+</head>
+<body>
+  <h1>🔐 لوحة الإدارة</h1>
+  <p class="sub">إدارة المستخدمين — خاصة بك وحدك</p>
+
+  <div class="stats">
+    <div class="stat ok"><div class="n" id="c-approved">—</div><div class="l">مقبول</div></div>
+    <div class="stat warn"><div class="n" id="c-pending">—</div><div class="l">قيد الانتظار</div></div>
+    <div class="stat"><div class="n" id="c-total">—</div><div class="l">الإجمالي</div></div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="pending">قيد الانتظار</div>
+    <div class="tab" data-tab="approved">المقبولون</div>
+  </div>
+
+  <div id="list"></div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+tg?.ready(); tg?.expand();
+const initData = tg?.initData || "";
+let data = { pending: [], approved: [], rejected: [], counts: {} };
+let tab = "pending";
+
+async function apiGet(){
+  const r = await fetch("/api/users", { headers: { "x-init-data": initData } });
+  if(!r.ok) throw new Error(r.status === 401 ? "غير مصرّح — هذه اللوحة للمالك فقط." : "تعذّر جلب البيانات.");
+  return r.json();
+}
+async function apiAct(path, id){
+  const r = await fetch(path, { method:"POST",
+    headers:{ "x-init-data": initData, "content-type":"application/json" },
+    body: JSON.stringify({ id }) });
+  return r.ok;
+}
+
+function initial(s){ return (s||"?").trim().charAt(0) || "?"; }
+
+function render(){
+  document.getElementById("c-approved").textContent = data.counts.approved ?? 0;
+  document.getElementById("c-pending").textContent  = data.counts.pending ?? 0;
+  document.getElementById("c-total").textContent    = data.counts.total ?? 0;
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active", t.dataset.tab===tab));
+
+  const list = document.getElementById("list");
+  const users = data[tab] || [];
+  if(users.length === 0){ list.innerHTML = `<div class="empty">لا يوجد مستخدمون هنا</div>`; return; }
+
+  list.innerHTML = users.map(u=>`
+    <div class="uc" id="u-${u.id}">
+      <div class="urow">
+        <div class="uav">${initial(u.name || u.username)}</div>
+        <div class="uinfo"><b>${esc(u.name || "مستخدم")}</b>
+          <span>${u.username ? "@"+esc(u.username) : "بدون معرّف"} · ID ${u.id}</span></div>
+        ${tab==="pending" ? '<span class="badge">جديد</span>' : ''}
+      </div>
+      ${tab==="pending" ? `<div class="acts">
+        <button class="act accept" onclick="act('approve',${u.id})">✓ قبول</button>
+        <button class="act reject" onclick="act('reject',${u.id})">✗ رفض</button>
+      </div>` : ''}
+    </div>`).join("");
+}
+
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+window.act = async (kind, id)=>{
+  tg?.HapticFeedback?.impactOccurred("light");
+  const ok = await apiAct("/api/"+kind, id);
+  if(ok){ data = await apiGet(); render(); }
+};
+
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{ tab=t.dataset.tab; render(); });
+
+(async ()=>{
+  try{ data = await apiGet(); render(); }
+  catch(e){ document.getElementById("list").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+})();
+</script>
+</body>
+</html>

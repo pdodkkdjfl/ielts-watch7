@@ -1,0 +1,27 @@
+name = "ielts-watch"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+# ملفات الـ Mini App (واجهة الإدارة) تُقدَّم تلقائيا من مجلد public
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# تخزين الحالة: المستخدمون، الإعدادات، المواعيد المرصودة سابقا
+[[kv_namespaces]]
+binding = "STATE"
+id = "ضع_هنا_معرّف_الـKV"   # تحصل عليه من: wrangler kv namespace create STATE
+
+# المراقبة الدورية — كل 5 دقائق (أدنى وتيرة مسموحة في Cloudflare هي دقيقة واحدة)
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+# اسم المستخدم المالك (احتياطي). الأفضل ضبط OWNER_ID الرقمي لاحقا لأن اسم المستخدم قد يتغيّر.
+OWNER_USERNAME = "devvbox"
+OWNER_ID = ""            # ضع رقم حسابك في تيليغرام (من @userinfobot) — هذا هو التحقق الموثوق
+PUBLIC_BASE_URL = ""     # رابط الـ Worker بعد النشر، مثال: https://ielts-watch.<اسمك>.workers.dev
+
+# الأسرار تُضبط بأمان بالأوامر التالية (لا تُكتب هنا ولا تُرفع إلى git):
+#   wrangler secret put BOT_TOKEN
+#   wrangler secret put WEBHOOK_SECRET
