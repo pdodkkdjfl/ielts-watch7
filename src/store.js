@@ -16,6 +16,14 @@ export async function deleteUser(env, id) {
   await env.STATE.delete(uk(id));
 }
 
+// أوقف المستخدم البوت: نزيله إن كان مقبولا. المرفوض يبقى مرفوضا، والمالك لا يُزال.
+export async function removeStopped(env, id) {
+  const user = await getUser(env, id);
+  if (user?.status !== "approved" || isOwner(env, user.id, user.username)) return false;
+  await deleteUser(env, user.id);
+  return true;
+}
+
 export async function listUsers(env) {
   const out = [];
   let cursor;

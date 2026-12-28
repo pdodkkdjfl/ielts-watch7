@@ -1,6 +1,6 @@
 // ===== منطق البوت: الأوامر والأزرار ونظام الموافقة =====
 import { TEST_TYPES, INTERVALS } from "./config.js";
-import { getUser, putUser, newUser, isOwner, getLastStatus } from "./store.js";
+import { getUser, putUser, newUser, isOwner, getLastStatus, removeStopped } from "./store.js";
 import { sendMessage, answerCallback, editMarkup } from "./telegram.js";
 import { fmtStatus, fmtLastCheck, fmtStarted } from "./format.js";
 import { WELCOME_TEXT, sendWelcome } from "./welcome.js";
@@ -53,6 +53,11 @@ async function showMenu(env, chatId, user, owner) {
 export async function handleUpdate(update, env) {
   if (update.message) return handleMessage(update.message, env);
   if (update.callback_query) return handleCallback(update.callback_query, env);
+  // يصل من تيليغرام عندما يوقف المستخدم البوت (kicked) في محادثته الخاصة
+  const member = update.my_chat_member;
+  if (member?.chat.type === "private" && member.new_chat_member.status === "kicked") {
+    await removeStopped(env, member.chat.id);
+  }
 }
 
 async function handleMessage(msg, env) {
