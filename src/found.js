@@ -1,7 +1,7 @@
 // ===== سجل المواعيد التي رصدها البوت فعلا (لا توجد إضافة يدوية) =====
 import { CENTERS, TEST_TYPES } from "./config.js";
 import { getSeen, getUser, removeStopped } from "./store.js";
-import { sendMessage } from "./telegram.js";
+import { sendWithKeyboard } from "./keyboard.js";
 import { fmtFound, fmtDate, fmtTime, cityOf } from "./format.js";
 
 const KEY = "found_log";
@@ -69,7 +69,7 @@ export async function sendToApproved(env, text, userIds) {
   for (const id of userIds) {
     const user = await getUser(env, id);
     if (user?.status !== "approved") continue;
-    const status = await sendMessage(env.BOT_TOKEN, user.id, text).then((r) => r.status, () => 0);
+    const status = await sendWithKeyboard(env, user, text).then((r) => r.status, () => 0);
     if (status === 200) sent++;
     else if (status === 403 && await removeStopped(env, user.id)) removed.push(user.id);
     else failed++;

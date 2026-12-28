@@ -5,6 +5,7 @@ import { CENTERS, TEST_TYPES } from "./config.js";
 import { listUsers, getUser, putUser, deleteUser, isOwner } from "./store.js";
 import { verifyInitData } from "./telegram.js";
 import { sendMessage } from "./telegram.js";
+import { sendWithKeyboard } from "./keyboard.js";
 import { defaultWelcome, getCustomWelcome, saveWelcome, resetWelcome, welcomeError } from "./welcome.js";
 import { listCenters, saveVisibility, isMonitored } from "./centers.js";
 import { listFound, publicFound, foundMessage, sendToApproved, MAX_BATCH } from "./found.js";
@@ -83,10 +84,11 @@ async function handleApi(url, request, env) {
     await putUser(env, user);
 
     // أبلغ المستخدم بالقرار
-    await sendMessage(env.BOT_TOKEN, user.id,
-      approve
-        ? "✅ تمت الموافقة على طلبك! أرسل /settings لضبط المراكز وبدء المراقبة."
-        : "عذرا، لم تتم الموافقة على طلبك.");
+    if (approve) {
+      await sendWithKeyboard(env, user, "✅ <b>تمت الموافقة على طلبك!</b>\nاختر الولاية ونوع الاختبار من الأزرار أسفل الشاشة، ثم اضغط «ابدأ المراقبة».");
+    } else {
+      await sendMessage(env.BOT_TOKEN, user.id, "عذرا، لم تتم الموافقة على طلبك.");
+    }
 
     return json({ ok: true, status: user.status });
   }
@@ -98,7 +100,7 @@ async function handleApi(url, request, env) {
     if (!user) return json({ error: "not found" }, 404);
     if (user.status !== "approved" || isOwner(env, user.id, user.username)) return json({ error: "not allowed" }, 400);
     await deleteUser(env, user.id);
-    await sendMessage(env.BOT_TOKEN, user.id, "⛔ تم إيقاف اشتراكك في البوت. لطلب الانضمام من جديد أرسل /start.");
+    await sendMessage(env.BOT_TOKEN, user.id, "⛔ تم إيقاف اشتراكك في البوت. لطلب الانضمام من جديد أرسل /start.", { reply_markup: { remove_keyboard: true } });
     return json({ ok: true });
   }
 

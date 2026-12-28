@@ -2,11 +2,15 @@
 import { TEST_TYPES, INTERVALS } from "./config.js";
 import { getUser, putUser, newUser, isOwner, getLastStatus, removeStopped } from "./store.js";
 import { sendMessage, answerCallback, editMarkup } from "./telegram.js";
-import { fmtStatus, fmtLastCheck, fmtStarted } from "./format.js";
+import { fmtStatus, fmtLastCheck, fmtStarted, fmtHome, everyLabel } from "./format.js";
 import { WELCOME_TEXT, sendWelcome } from "./welcome.js";
 import { visibleCenters, activeChoices } from "./centers.js";
+import {
+  sendWithKeyboard, buildKeyboard, buttonAction, centresMenu, typesMenu, everyMenu,
+  ICON_SLOTS, saveIcons, resetIcons,
+} from "./keyboard.js";
 
-// بناء لوحة الأزرار حسب إعدادات المستخدم
+// الأزرار القديمة داخل الرسائل: تبقى لتعمل الرسائل المرسلة سابقا
 async function buildMenu(user, owner, env) {
   const centers = await visibleCenters(env);
   const mark = (on) => (on ? "✅" : "☐");
@@ -43,12 +47,9 @@ async function buildMenu(user, owner, env) {
   return { inline_keyboard: rows };
 }
 
-const MENU_TEXT =
-  "⚙️ <b>الإعدادات</b>\nاختر المراكز ونوع الاختبار، ثم اضغط «ابدأ المراقبة».\n✅ = مُفعّل";
+const withActive = async (env, user) => ({ ...user, centres: await activeChoices(env, user.centres) });
 
-async function showMenu(env, chatId, user, owner) {
-  await sendMessage(env.BOT_TOKEN, chatId, MENU_TEXT, { reply_markup: await buildMenu(user, owner, env) });
-}
+const showHome = async (env, user) => sendWithKeyboard(env, user, fmtHome(await withActive(env, user)));
 
 export async function handleUpdate(update, env) {
   if (update.message) return handleMessage(update.message, env);
@@ -90,17 +91,73 @@ async function handleMessage(msg, env) {
     return sendMessage(env.BOT_TOKEN, from.id, "عذرا، لا يمكنك استخدام هذا البوت حاليا.");
   }
 
-  // أوامر
-  if (text === "/start" || text === "/settings") {
-    return showMenu(env, from.id, user, owner);
-  }
+  if (owner && /^\/icons\b/.test(text)) return setIcons(msg, text, user, env);
   if (text === "/status") {
     const last = await getLastStatus(env);
-    return sendMessage(env.BOT_TOKEN, from.id, fmtStatus({ ...user, centres: await activeChoices(env, user.centres) }, last));
+    return sendWithKeyboard(env, user, fmtStatus(await withActive(env, user), last));
   }
 
-  // أي رسالة أخرى → اعرض القائمة
-  return showMenu(env, from.id, user, owner);
+  const send = (t, reply_markup) => sendMessage(env.BOT_TOKEN, from.id, t, { reply_markup });
+  switch (buttonAction(text)) {
+    case "centres":
+      return send("📍 <b>اختر الولايات</b>\nيمكنك اختيار أكثر من ولاية. ✓ = مُختار", await centresMenu(env, user));
+    case "types":
+      return send("📝 <b>اختر نوع الاختبار</b>\nيمكنك اختيار أكثر من نوع. ✓ = مُختار", typesMenu(user));
+    case "every":
+      return send("⏱ <b>اختر الوتيرة</b>", everyMenu(user));
+    case "last":
+      return sendWithKeyboard(env, user, fmtLastCheck(await getLastStatus(env)));
+    case "go":
+      return startWatching(user, env, send);
+    case "contact": {
+      const name = env.OWNER_USERNAME || "devvbox";
+      return send(`💬 للاستفسار أو الاشتراك: @${name}`, { inline_keyboard: [[{ text: "راسلنا", url: `https://t.me/${name}`, style: "primary" }]] });
+    }
+    case "admin":
+      if (owner && env.PUBLIC_BASE_URL) {
+        // زر داخل الرسالة لأن تيليغرام لا يمرّر هوية المستخدم من الأزرار السفلية
+        return send("🔐 <b>لوحة الإدارة</b>", { inline_keyboard: [[{ text: "فتح اللوحة", web_app: { url: `${env.PUBLIC_BASE_URL}/admin.html` }, style: "primary" }]] });
+      }
+  }
+
+  // /start و/settings وأي رسالة أخرى
+  return showHome(env, user);
+}
+
+// زر «ابدأ المراقبة» السفلي
+async function startWatching(user, env, send) {
+  if ((await activeChoices(env, user.centres)).length === 0) {
+    return send("📍 <b>اختر ولاية واحدة على الأقل</b>\nثم اضغط «ابدأ المراقبة».", await centresMenu(env, user));
+  }
+  if (user.types.length === 0) {
+    return send("📝 <b>اختر نوع اختبار واحدا على الأقل</b>\nثم اضغط «ابدأ المراقبة».", typesMenu(user));
+  }
+  if (user.active) {
+    return sendWithKeyboard(env, user, fmtStatus(await withActive(env, user), await getLastStatus(env)));
+  }
+  user.active = true;
+  await putUser(env, user);
+  return sendWithKeyboard(env, user, fmtStarted(await withActive(env, user)));
+}
+
+// /icons للمالك: يقرأ معرّفات رموز Premium من الرسالة نفسها، بترتيب الأزرار
+async function setIcons(msg, text, user, env) {
+  const reply = (t) => sendMessage(env.BOT_TOKEN, user.id, t);
+  if (/^\/icons\s+off$/.test(text)) {
+    await resetIcons(env);
+    return reply("↺ عادت الرموز العادية. أرسل /start لتحديث الأزرار.");
+  }
+  const ids = (msg.entities || []).filter((e) => e.type === "custom_emoji")
+    .sort((a, b) => a.offset - b.offset).map((e) => e.custom_emoji_id);
+  if (ids.length !== ICON_SLOTS.length) {
+    return reply(`✨ <b>أيقونات Premium للأزرار</b>\nاكتب /icons ثم ${ICON_SLOTS.length} رموز Premium في نفس الرسالة، بهذا الترتيب:\n\n${ICON_SLOTS.map((s, i) => `${i + 1}. ${s.name}`).join("\n")}\n\n${ids.length ? `وجدت ${ids.length} في رسالتك.\n` : ""}للعودة إلى الرموز العادية: <code>/icons off</code>`);
+  }
+  const icons = Object.fromEntries(ICON_SLOTS.map((s, i) => [s.id, ids[i]]));
+  const res = await sendMessage(env.BOT_TOKEN, user.id,
+    "✨ هذه أزرارك بالأيقونات الجديدة. إن لم تظهر، فأرسل <code>/icons off</code>.",
+    { reply_markup: buildKeyboard(user, true, icons) });
+  if (!res.ok) return reply("⚠️ رفض تيليغرام هذه الأيقونات. تأكد أن حسابك الذي أنشأ البوت في BotFather فيه Premium.");
+  await saveIcons(env, icons);
 }
 
 async function handleCallback(cq, env) {
@@ -118,6 +175,9 @@ async function handleCallback(cq, env) {
     await sendMessage(env.BOT_TOKEN, from.id, fmtLastCheck(last));
     return answerCallback(env.BOT_TOKEN, cq.id, "تم عرض آخر حالة");
   }
+
+  // قوائم الأزرار السفلية
+  if (/^m[cti]:/.test(data)) return handleChoice(cq, data, user, env);
 
   let note = "";
   let started = false;
@@ -155,8 +215,32 @@ async function handleCallback(cq, env) {
   await editMarkup(env.BOT_TOKEN, from.id, cq.message.message_id, await buildMenu(user, owner, env));
   await answerCallback(env.BOT_TOKEN, cq.id, note);
   if (started) {
-    await sendMessage(env.BOT_TOKEN, from.id, fmtStarted({ ...user, centres: await activeChoices(env, user.centres) }));
+    await sendWithKeyboard(env, user, fmtStarted(await withActive(env, user)));
   }
+}
+
+async function handleChoice(cq, data, user, env) {
+  const id = data.slice(3);
+  let note = "تم";
+  let menu;
+  if (data.startsWith("mc:")) {
+    if ((await visibleCenters(env)).some((c) => c.id === id)) toggle(user.centres, id);
+    else note = "هذه الولاية غير متوفرة حاليا";
+    menu = await centresMenu(env, user);
+  } else if (data.startsWith("mt:")) {
+    if (TEST_TYPES.some((t) => t.id === id)) toggle(user.types, id);
+    menu = typesMenu(user);
+  } else {
+    const n = Number(id);
+    if (!INTERVALS.includes(n) || n === user.interval) return answerCallback(env.BOT_TOKEN, cq.id, note);
+    user.interval = n;
+    menu = everyMenu(user);
+  }
+  await putUser(env, user);
+  await editMarkup(env.BOT_TOKEN, user.id, cq.message.message_id, menu);
+  await answerCallback(env.BOT_TOKEN, cq.id, note);
+  // الوتيرة مكتوبة على زر سفلي، ولا يتغير إلا برسالة جديدة
+  if (data.startsWith("mi:")) await sendWithKeyboard(env, user, `⏱ الوتيرة: <b>${everyLabel(user.interval)}</b>`);
 }
 
 function toggle(arr, id) {
