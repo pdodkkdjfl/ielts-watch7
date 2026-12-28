@@ -7,7 +7,7 @@ import { WELCOME_TEXT, sendWelcome } from "./welcome.js";
 import { visibleCenters, activeChoices } from "./centers.js";
 import {
   sendWithKeyboard, buildKeyboard, buttonAction, centresMenu, typesMenu, everyMenu,
-  ICON_SLOTS, saveIcons, resetIcons,
+  ICON_SLOTS, ICON_PRESETS, iconsFrom, saveIcons, resetIcons,
 } from "./keyboard.js";
 
 // الأزرار القديمة داخل الرسائل: تبقى لتعمل الرسائل المرسلة سابقا
@@ -140,24 +140,39 @@ async function startWatching(user, env, send) {
   return sendWithKeyboard(env, user, fmtStarted(await withActive(env, user)));
 }
 
-// /icons للمالك: يقرأ معرّفات رموز Premium من الرسالة نفسها، بترتيب الأزرار
+// /icons للمالك: مجموعات جاهزة، أو 6 رموز Premium في الرسالة نفسها بترتيب الأزرار
 async function setIcons(msg, text, user, env) {
-  const reply = (t) => sendMessage(env.BOT_TOKEN, user.id, t);
-  if (/^\/icons\s+off$/.test(text)) {
-    await resetIcons(env);
-    return reply("↺ عادت الرموز العادية. أرسل /start لتحديث الأزرار.");
-  }
+  if (/^\/icons\s+off$/.test(text)) return clearIcons(user, env);
   const ids = (msg.entities || []).filter((e) => e.type === "custom_emoji")
     .sort((a, b) => a.offset - b.offset).map((e) => e.custom_emoji_id);
-  if (ids.length !== ICON_SLOTS.length) {
-    return reply(`✨ <b>أيقونات Premium للأزرار</b>\nاكتب /icons ثم ${ICON_SLOTS.length} رموز Premium في نفس الرسالة، بهذا الترتيب:\n\n${ICON_SLOTS.map((s, i) => `${i + 1}. ${s.name}`).join("\n")}\n\n${ids.length ? `وجدت ${ids.length} في رسالتك.\n` : ""}للعودة إلى الرموز العادية: <code>/icons off</code>`);
-  }
-  const icons = Object.fromEntries(ICON_SLOTS.map((s, i) => [s.id, ids[i]]));
+  if (ids.length === ICON_SLOTS.length) return applyIcons(user, env, iconsFrom(ids));
+
+  const guide = (premium) => {
+    const show = ({ emoji, id }) => (premium ? `<tg-emoji emoji-id="${id}">${emoji}</tg-emoji>` : emoji);
+    const sets = ICON_PRESETS.map((p, i) => `<b>${i + 1}. ${p.name}</b>\n${p.items.map(show).join("  ")}`).join("\n\n");
+    return `✨ <b>أيقونات الأزرار</b>\nاختر مجموعة جاهزة:\n\n${sets}\n\n<b>أو اختر رموزك:</b> اكتب /icons ثم ${ICON_SLOTS.length} رموز Premium في نفس الرسالة، بهذا الترتيب: ${ICON_SLOTS.map((s) => s.name).join("، ")}.${ids.length ? `\n\n⚠️ وجدت ${ids.length} في رسالتك.` : ""}`;
+  };
+  const reply_markup = { inline_keyboard: [
+    ICON_PRESETS.map((_, i) => ({ text: `المجموعة ${i + 1}`, callback_data: `ic:${i}`, style: "primary" })),
+    [{ text: "الرموز العادية", callback_data: "ic:off" }],
+  ] };
+  const res = await sendMessage(env.BOT_TOKEN, user.id, guide(true), { reply_markup });
+  return res.status === 400 ? sendMessage(env.BOT_TOKEN, user.id, guide(false), { reply_markup }) : res;
+}
+
+async function applyIcons(user, env, icons) {
   const res = await sendMessage(env.BOT_TOKEN, user.id,
-    "✨ هذه أزرارك بالأيقونات الجديدة. إن لم تظهر، فأرسل <code>/icons off</code>.",
+    "✨ هذه أزرارك بالأيقونات الجديدة. لتغييرها أرسل /icons",
     { reply_markup: buildKeyboard(user, true, icons) });
-  if (!res.ok) return reply("⚠️ رفض تيليغرام هذه الأيقونات. تأكد أن حسابك الذي أنشأ البوت في BotFather فيه Premium.");
+  if (!res.ok) {
+    return sendMessage(env.BOT_TOKEN, user.id, "⚠️ رفض تيليغرام هذه الأيقونات. تأكد أن حسابك الذي أنشأ البوت في BotFather فيه Premium.");
+  }
   await saveIcons(env, icons);
+}
+
+async function clearIcons(user, env) {
+  await resetIcons(env);
+  return sendMessage(env.BOT_TOKEN, user.id, "↺ عادت الرموز العادية.", { reply_markup: buildKeyboard(user, true, null) });
 }
 
 async function handleCallback(cq, env) {
@@ -174,6 +189,12 @@ async function handleCallback(cq, env) {
     const last = await getLastStatus(env);
     await sendMessage(env.BOT_TOKEN, from.id, fmtLastCheck(last));
     return answerCallback(env.BOT_TOKEN, cq.id, "تم عرض آخر حالة");
+  }
+
+  if (owner && data.startsWith("ic:")) {
+    await answerCallback(env.BOT_TOKEN, cq.id);
+    const preset = ICON_PRESETS[Number(data.slice(3))];
+    return preset ? applyIcons(user, env, iconsFrom(preset.items.map((x) => x.id))) : clearIcons(user, env);
   }
 
   // قوائم الأزرار السفلية
