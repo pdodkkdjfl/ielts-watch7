@@ -1,6 +1,6 @@
 // ===== سجل المواعيد التي رصدها البوت فعلا (لا توجد إضافة يدوية) =====
 import { CENTERS, TEST_TYPES } from "./config.js";
-import { getSeen, getUser } from "./store.js";
+import { getSeen, getUser, removeStopped } from "./store.js";
 import { sendMessage } from "./telegram.js";
 import { fmtFound, fmtDate, fmtTime, cityOf } from "./format.js";
 
@@ -62,15 +62,18 @@ export async function foundMessage(env, ids) {
   return items.length === new Set(ids).size ? fmtFound(items) : null;
 }
 
-// يرسل لدفعة من المقبولين فقط
+// يرسل لدفعة من المقبولين فقط، ويزيل من أوقف البوت (تيليغرام يرد 403)
 export async function sendToApproved(env, text, userIds) {
   let sent = 0, failed = 0;
+  const removed = [];
   for (const id of userIds) {
     const user = await getUser(env, id);
     if (user?.status !== "approved") continue;
-    const ok = await sendMessage(env.BOT_TOKEN, user.id, text).then((r) => r.ok, () => false);
-    if (ok) sent++; else failed++;
+    const status = await sendMessage(env.BOT_TOKEN, user.id, text).then((r) => r.status, () => 0);
+    if (status === 200) sent++;
+    else if (status === 403 && await removeStopped(env, user.id)) removed.push(user.id);
+    else failed++;
     await new Promise((r) => setTimeout(r, 50));
   }
-  return { sent, failed };
+  return { sent, failed, removed };
 }

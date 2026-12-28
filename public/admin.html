@@ -360,13 +360,14 @@ function broadcast({ go, others, status, send, done }){
   ask(`إرسال الرسالة إلى ${to.length} من المشتركين؟ لا يمكن التراجع بعد الإرسال.`, async (yes)=>{
     if(!yes || sending) return;
     sending = true; [go, ...others].forEach(b=>b.disabled = true);
-    let sent = 0, failed = 0;
-    const sum = ()=>`وصلت إلى ${sent}` + (failed ? `، وفشلت مع ${failed} (غالبا أوقفوا البوت)` : "");
+    let sent = 0, failed = 0, removed = 0;
+    const sum = ()=>`وصلت إلى ${sent}` + (failed ? `، وفشلت مع ${failed}` : "") + (removed ? `، وأُزيل ${removed} أوقفوا البوت` : "");
     try{
       for(let i = 0; i < to.length; i += 20){
         status(`جارٍ الإرسال… ${i} من ${to.length}. لا تغلق اللوحة.`);
         const r = await send(to.slice(i, i + 20));
-        sent += r.sent; failed += r.failed;
+        sent += r.sent; failed += r.failed; removed += r.removed.length;
+        if(r.removed.length){ users.approved = users.approved.filter(u=>!r.removed.includes(u.id)); render(); }
       }
       done();
       status(`تم الإرسال. ${sum()}.`); tg?.HapticFeedback?.notificationOccurred("success");
