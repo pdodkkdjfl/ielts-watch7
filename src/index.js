@@ -7,7 +7,7 @@ import { verifyInitData } from "./telegram.js";
 import { sendMessage } from "./telegram.js";
 import { defaultWelcome, getCustomWelcome, saveWelcome, resetWelcome, welcomeError } from "./welcome.js";
 import { listCenters, saveVisibility, isMonitored } from "./centers.js";
-import { listFound, publicFound, foundMessage, sendFound, MAX_BATCH } from "./found.js";
+import { listFound, publicFound, foundMessage, sendToApproved, MAX_BATCH } from "./found.js";
 
 export default {
   async fetch(request, env, ctx) {
@@ -126,8 +126,20 @@ async function handleApi(url, request, env) {
       return res.ok ? json({ ok: true }) : json({ error: "رفض تيليغرام إرسال الرسالة." }, 502);
     }
     if (url.pathname === "/api/found/send" && Array.isArray(to) && to.length > 0 && to.length <= MAX_BATCH) {
-      return json(await sendFound(env, text, to));
+      return json(await sendToApproved(env, text, to));
     }
+  }
+
+  // نشر رسالة حرة: تجربة للمالك / إرسال لدفعة من المقبولين
+  if ((url.pathname === "/api/publish/test" || url.pathname === "/api/publish/send") && request.method === "POST") {
+    const { text, to } = await request.json();
+    const error = welcomeError(text);
+    if (error) return json({ error }, 422);
+    if (url.pathname === "/api/publish/test") {
+      const res = await sendMessage(env.BOT_TOKEN, authUser.id, text);
+      return res.ok ? json({ ok: true }) : json({ error: "رفض تيليغرام إرسال الرسالة." }, 502);
+    }
+    if (Array.isArray(to) && to.length > 0 && to.length <= MAX_BATCH) return json(await sendToApproved(env, text, to));
   }
 
   // رسالة الافتتاح: قراءة / حفظ / تجربة / استرجاع

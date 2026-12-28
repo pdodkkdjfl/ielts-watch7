@@ -63,7 +63,7 @@ export async function foundMessage(env, ids) {
 }
 
 // يرسل لدفعة من المقبولين فقط
-export async function sendFound(env, text, userIds) {
+export async function sendToApproved(env, text, userIds) {
   let sent = 0, failed = 0;
   for (const id of userIds) {
     const user = await getUser(env, id);

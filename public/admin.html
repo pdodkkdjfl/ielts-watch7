@@ -45,10 +45,10 @@
   .fmt{display:flex;gap:4px;padding:7px 9px;border-bottom:1px solid var(--line);}
   .fmt button{width:44px;height:38px;border-radius:8px;display:grid;place-items:center;font-size:16px;} .fmt button:active{background:var(--line);}
   .fmt .ic{width:20px;height:20px;}
-  #ed,.bub{padding:14px 16px 18px;min-height:200px;line-height:1.85;outline:none;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;}
+  .ed,.bub{padding:14px 16px 18px;min-height:200px;line-height:1.85;outline:none;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;}
   .bub{background:var(--card);border-radius:16px 16px 16px 4px;min-height:60px;}
-  #ed blockquote,.bub blockquote{border-inline-start:3px solid var(--acc);background:var(--line);border-radius:6px;padding:4px 10px;margin:4px 0;}
-  #ed code,.bub code{color:var(--acc);font-family:monospace;}
+  .ed blockquote,.bub blockquote{border-inline-start:3px solid var(--acc);background:var(--line);border-radius:6px;padding:4px 10px;margin:4px 0;}
+  .ed code,.bub code{color:var(--acc);font-family:monospace;}
   .save{display:block;width:100%;background:var(--acc);color:var(--on-acc);border-radius:13px;padding:13px;font-weight:700;font-size:16px;margin-top:14px;}
   .two{display:flex;justify-content:space-around;margin-top:4px;} .two button{padding:12px;font-size:14.5px;font-weight:600;color:var(--mut);} .two .t{color:var(--acc);}
   #msg{text-align:center;font-size:13.5px;line-height:1.7;min-height:24px;color:var(--mut);} #msg.bad{color:var(--red);}
@@ -62,6 +62,9 @@
   .tag{font-size:12.5px;color:var(--mut);background:var(--line);border-radius:7px;padding:3px 9px;flex:none;}
   .dock{position:sticky;bottom:calc(78px + env(safe-area-inset-bottom));} .dock .save{box-shadow:0 8px 24px rgba(0,0,0,.35);}
   .status{text-align:center;font-size:13.5px;line-height:1.7;min-height:24px;color:var(--mut);} .status.bad{color:var(--red);}
+
+  .count{display:flex;justify-content:flex-end;padding:8px 6px 0;font-size:13px;color:var(--mut);} .count.bad{color:var(--red);}
+  #pb{min-height:260px;} #pb:empty::before{content:"اكتب رسالتك هنا…";color:var(--mut);}
 
   .sw{width:50px;height:30px;border-radius:99px;background:var(--line);position:relative;flex:none;transition:background .15s;}
   .sw::after{content:"";position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s;}
@@ -108,8 +111,39 @@
   </section>
 
   <section id="p-welcome" hidden>
-    <h2>رسالة الافتتاح</h2>
-    <p class="hint">تصل لكل مستخدم جديد عند أول دخول. حدّد النص ثم اختر التنسيق.</p>
+    <div id="m-tabs">
+      <h2>الرسائل</h2>
+      <p class="hint" id="m-hint"></p>
+      <div class="seg" role="tablist">
+        <button role="tab" data-msg="publish">نشر للمشتركين</button>
+        <button role="tab" data-msg="welcome">رسالة الافتتاح</button>
+      </div>
+    </div>
+
+    <div id="m-publish">
+      <div id="b-edit">
+        <div class="group">
+      <div class="fmt">
+        <button data-f="b" aria-label="عريض"><b>B</b></button><button data-f="i" aria-label="مائل"><i style="font-family:serif">I</i></button>
+        <button data-f="blockquote" aria-label="إطار"><svg class="ic" aria-hidden="true"><use href="#i-q"/></svg></button><button data-f="code" aria-label="رمز للنسخ"><svg class="ic" aria-hidden="true"><use href="#i-cp"/></svg></button>
+      </div>
+          <div id="pb" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="نص الرسالة للمشتركين" dir="auto" spellcheck="false"></div>
+        </div>
+        <div class="count" id="b-count" dir="ltr"></div>
+        <button class="save" id="b-next">معاينة وإرسال</button>
+        <div class="error" id="b-err" role="alert" hidden></div>
+      </div>
+      <div id="b-send" hidden>
+        <h2>إرسال للمشتركين</h2>
+        <p class="hint">هكذا ستصل الرسالة إلى كل مشترك مقبول.</p>
+        <div class="bub" id="b-pv" dir="auto"></div>
+        <button class="save" id="b-go"></button>
+        <div class="two"><button class="t" id="b-test">أرسل تجربة لي</button><button id="b-back">رجوع للتعديل</button></div>
+        <div class="status" id="b-msg" role="status"></div>
+      </div>
+    </div>
+
+    <div id="m-welcome" hidden>
     <div class="seg" role="tablist">
       <button role="tab" data-view="edit" aria-selected="true">تعديل</button>
       <button role="tab" data-view="preview" aria-selected="false">معاينة</button>
@@ -119,12 +153,13 @@
         <button data-f="b" aria-label="عريض"><b>B</b></button><button data-f="i" aria-label="مائل"><i style="font-family:serif">I</i></button>
         <button data-f="blockquote" aria-label="إطار"><svg class="ic" aria-hidden="true"><use href="#i-q"/></svg></button><button data-f="code" aria-label="رمز للنسخ"><svg class="ic" aria-hidden="true"><use href="#i-cp"/></svg></button>
       </div>
-      <div id="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="نص رسالة الافتتاح" dir="auto" spellcheck="false"></div>
+      <div id="ed" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="نص رسالة الافتتاح" dir="auto" spellcheck="false"></div>
     </div>
     <div id="v-preview" hidden><div id="pv" class="bub" dir="auto"></div></div>
     <button class="save" id="w-save">حفظ</button>
     <div class="two"><button class="t" id="w-test">أرسل تجربة لي</button><button id="w-reset">استرجاع الأصل</button></div>
     <div id="msg" role="status"></div>
+    </div>
   </section>
 
   <section id="p-centers" hidden>
@@ -137,7 +172,7 @@
 <nav>
   <button data-page="users"><svg class="ic" aria-hidden="true"><use href="#i-us"/></svg>المستخدمون</button>
   <button data-page="found"><svg class="ic" aria-hidden="true"><use href="#i-ca"/></svg>المواعيد</button>
-  <button data-page="welcome"><svg class="ic" aria-hidden="true"><use href="#i-ms"/></svg>الافتتاح</button>
+  <button data-page="welcome"><svg class="ic" aria-hidden="true"><use href="#i-ms"/></svg>الرسائل</button>
   <button data-page="centers"><svg class="ic" aria-hidden="true"><use href="#i-pn"/></svg>الولايات</button>
 </nav>
 
@@ -165,12 +200,12 @@ function openPage(page){
   for(const p of ["users","found","welcome","centers"]) $("p-"+p).hidden = p !== page;
   all("nav button").forEach(b=> b.dataset.page === page ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   scrollTo(0,0);
-  if(page === "welcome") loadWelcome();
+  if(page === "welcome") openMsg(msgTab);
   if(page === "centers") loadCenters();
   if(page === "found") loadFound();
 }
 all("nav button").forEach(b=> b.onclick = ()=>openPage(b.dataset.page));
-document.addEventListener("focusin", (e)=>document.body.classList.toggle("typing", e.target.id === "ed" || e.target.id === "q"));
+document.addEventListener("focusin", (e)=>document.body.classList.toggle("typing", e.target.classList.contains("ed") || e.target.id === "q"));
 document.addEventListener("focusout", ()=>document.body.classList.remove("typing"));
 
 // ===== المستخدمون =====
@@ -318,10 +353,33 @@ $("f-list").onclick = (e)=>{
   else picked.add(id);
   drawPicked();
 };
-const goLabel = ()=>{ const n = users?.approved.length || 0; $("f-go").textContent = `إرسال إلى المشتركين (${n})`; $("f-go").disabled = !n; };
+// إرسال على دفعات للمقبولين — مشترك بين «المواعيد» و«نشر للمشتركين»
+function goLabel(btn){ const n = users?.approved.length || 0; btn.textContent = `إرسال إلى المشتركين (${n})`; btn.disabled = !n; }
+function broadcast({ go, others, status, send, done }){
+  const to = (users?.approved || []).map(u=>u.id);
+  ask(`إرسال الرسالة إلى ${to.length} من المشتركين؟ لا يمكن التراجع بعد الإرسال.`, async (yes)=>{
+    if(!yes || sending) return;
+    sending = true; [go, ...others].forEach(b=>b.disabled = true);
+    let sent = 0, failed = 0;
+    const sum = ()=>`وصلت إلى ${sent}` + (failed ? `، وفشلت مع ${failed} (غالبا أوقفوا البوت)` : "");
+    try{
+      for(let i = 0; i < to.length; i += 20){
+        status(`جارٍ الإرسال… ${i} من ${to.length}. لا تغلق اللوحة.`);
+        const r = await send(to.slice(i, i + 20));
+        sent += r.sent; failed += r.failed;
+      }
+      done();
+      status(`تم الإرسال. ${sum()}.`); tg?.HapticFeedback?.notificationOccurred("success");
+      go.textContent = "تم الإرسال"; // يبقى معطلا لمنع الإرسال المكرر
+    }catch(e){
+      status(`توقف الإرسال: ${e.message} ${sum()}. قد يكون بعض المشتركين استلم الرسالة، فلا تُعد الإرسال مباشرة.`, true);
+    }
+    sending = false; others[others.length - 1].disabled = false; // زر الرجوع
+  });
+}
 $("f-next").onclick = async ()=>{
   $("f-next").disabled = true; showError("f-err");
-  try{ $("f-pv").innerHTML = toView((await apiFound("/preview", { ids:[...picked] })).text); fSay(""); goLabel(); fStep(true); }
+  try{ $("f-pv").innerHTML = toView((await apiFound("/preview", { ids:[...picked] })).text); fSay(""); goLabel($("f-go")); fStep(true); }
   catch(e){ showError("f-err", e.message); }
   $("f-next").disabled = false;
 };
@@ -332,27 +390,9 @@ $("f-test").onclick = async ()=>{
   $("f-test").disabled = false;
 };
 $("f-go").onclick = ()=>{
-  const to = (users?.approved || []).map(u=>u.id), ids = [...picked];
-  ask(`إرسال الرسالة إلى ${to.length} من المشتركين؟ لا يمكن التراجع بعد الإرسال.`, async (yes)=>{
-    if(!yes || sending) return;
-    sending = true;
-    const btns = [$("f-go"), $("f-test"), $("f-back")]; btns.forEach(b=>b.disabled = true);
-    let sent = 0, failed = 0;
-    const sum = ()=>`وصلت إلى ${sent}` + (failed ? `، وفشلت مع ${failed} (غالبا أوقفوا البوت)` : "");
-    try{
-      for(let i = 0; i < to.length; i += 20){
-        fSay(`جارٍ الإرسال… ${i} من ${to.length}. لا تغلق اللوحة.`);
-        const r = await apiFound("/send", { ids, to: to.slice(i, i + 20) });
-        sent += r.sent; failed += r.failed;
-      }
-      picked.clear(); drawFound();
-      fSay(`تم الإرسال. ${sum()}.`); tg?.HapticFeedback?.notificationOccurred("success");
-      $("f-go").textContent = "تم الإرسال"; // يبقى معطلا لمنع الإرسال المكرر
-    }catch(e){
-      fSay(`توقف الإرسال: ${e.message} ${sum()}. قد يكون بعض المشتركين استلم الرسالة، فلا تُعد الإرسال مباشرة.`, true);
-    }
-    sending = false; $("f-back").disabled = false;
-  });
+  const ids = [...picked];
+  broadcast({ go: $("f-go"), others: [$("f-test"), $("f-back")], status: fSay,
+    send: (to)=>apiFound("/send", { ids, to }), done: ()=>{ picked.clear(); drawFound(); } });
 };
 
 // ===== الولايات =====
@@ -385,7 +425,7 @@ $("c-list").onclick = async (e)=>{
   drawCenters();
 };
 
-// ===== محرر رسالة الافتتاح =====
+// ===== محرر النصوص (رسالة الافتتاح + النشر) =====
 const ed = $("ed");
 const TAGS = { B:"b", STRONG:"b", I:"i", EM:"i", CODE:"code", BLOCKQUOTE:"blockquote" };
 let welcomeLoaded = false;
@@ -448,7 +488,7 @@ $("w-reset").onclick = (e)=>{
   ask(q, go);
 };
 
-function format(tag){
+function format(tag, ed, preview, say){
   const sel = getSelection();
   if(!sel.rangeCount || !ed.contains(sel.anchorNode) || !ed.contains(sel.focusNode)) return;
   if(tag === "b" || tag === "i"){ document.execCommand(tag === "b" ? "bold" : "italic"); return preview(); }
@@ -475,21 +515,73 @@ function format(tag){
   }
   preview();
 }
-document.querySelectorAll(".fmt button").forEach(b=>{
-  b.onpointerdown = b.onmousedown = (e)=>e.preventDefault(); // يحافظ على تحديد النص
-  b.onclick = ()=>{ say(""); format(b.dataset.f); };
-});
-ed.addEventListener("beforeinput", (e)=>{
-  if(e.inputType === "insertParagraph" && e.cancelable){ e.preventDefault(); document.execCommand("insertLineBreak"); }
-});
-ed.addEventListener("paste", (e)=>{ e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); });
-ed.addEventListener("input", ()=>{ say(""); preview(); });
+function wireEditor(ed, changed, say){
+  ed.parentNode.querySelectorAll(".fmt button").forEach(b=>{
+    b.onpointerdown = b.onmousedown = (e)=>e.preventDefault(); // يحافظ على تحديد النص
+    b.onclick = ()=>{ say(""); format(b.dataset.f, ed, changed, say); };
+  });
+  ed.addEventListener("beforeinput", (e)=>{
+    if(e.inputType === "insertParagraph" && e.cancelable){ e.preventDefault(); document.execCommand("insertLineBreak"); }
+  });
+  ed.addEventListener("paste", (e)=>{ e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); });
+  ed.addEventListener("input", ()=>{ say(""); changed(); });
+}
+wireEditor(ed, preview, say);
 document.execCommand("styleWithCSS", false, false);
 all("[data-view]").forEach(b=> b.onclick = ()=>{
   all("[data-view]").forEach(x=>x.setAttribute("aria-selected", x === b));
   $("v-edit").hidden = b.dataset.view !== "edit"; $("v-preview").hidden = b.dataset.view !== "preview";
   preview();
 });
+
+// ===== نشر رسالة للمشتركين =====
+const pb = $("pb"), MAX_TEXT = 4096, DRAFT = "publish_draft";
+let msgTab = "publish";
+function openMsg(tab){
+  msgTab = tab;
+  all("[data-msg]").forEach(b=>b.setAttribute("aria-selected", b.dataset.msg === tab));
+  $("m-publish").hidden = tab !== "publish"; $("m-welcome").hidden = tab !== "welcome";
+  $("m-hint").textContent = tab === "publish" ? "تصل الرسالة إلى كل مشترك مقبول في محادثة البوت." : "تصل لكل مستخدم جديد عند أول دخول. حدّد النص ثم اختر التنسيق.";
+  if(tab === "welcome") loadWelcome(); else if(!sending) bStep(false);
+}
+all("[data-msg]").forEach(b=> b.onclick = ()=>openMsg(b.dataset.msg));
+const bErr = (text)=>showError("b-err", text);
+function bSay(text, bad){ $("b-msg").textContent = text || ""; $("b-msg").classList.toggle("bad", !!bad); }
+function bStep(send){
+  $("m-tabs").hidden = send; $("b-edit").hidden = send; $("b-send").hidden = !send;
+  $("b-test").disabled = $("b-back").disabled = false; scrollTo(0,0);
+}
+function pbChanged(){
+  const text = serialize(pb);
+  if(!text && !pb.textContent.trim() && !pb.querySelector("br + br")) pb.innerHTML = ""; // يعيد نص الإرشاد
+  const n = text.replace(/<[^>]*>/g,"").replace(/&\w+;/g," ").length;
+  $("b-count").textContent = `${n} / ${MAX_TEXT}`;
+  $("b-count").classList.toggle("bad", n > MAX_TEXT);
+  $("b-next").disabled = !n || n > MAX_TEXT;
+  try{ text ? localStorage.setItem(DRAFT, text) : localStorage.removeItem(DRAFT); }catch{} // مسودة على هذا الهاتف
+}
+async function apiPublish(path, body){
+  const r = await fetch("/api/publish" + path, { method:"POST",
+    headers:{ "x-init-data": initData, "content-type":"application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(r.status === 401 ? "انتهت الجلسة. أغلق اللوحة وافتحها من جديد، ونصك محفوظ." : j.error && r.status !== 400 ? j.error : "تعذّر تنفيذ الطلب. حاول مرة أخرى.");
+  return j;
+}
+wireEditor(pb, pbChanged, bErr);
+try{ pb.innerHTML = toView(serialize(new DOMParser().parseFromString(toView(localStorage.getItem(DRAFT) || ""), "text/html").body)); }catch{}
+pbChanged();
+$("b-next").onclick = ()=>{ bErr(""); $("b-pv").innerHTML = toView(serialize(pb)); bSay(""); goLabel($("b-go")); bStep(true); };
+$("b-back").onclick = ()=>bStep(false);
+$("b-test").onclick = async ()=>{
+  $("b-test").disabled = true; bSay("…");
+  try{ await apiPublish("/test", { text: serialize(pb) }); bSay("وصلتك التجربة في محادثة البوت."); } catch(e){ bSay(e.message, true); }
+  $("b-test").disabled = false;
+};
+$("b-go").onclick = ()=>{
+  const text = serialize(pb);
+  broadcast({ go: $("b-go"), others: [$("b-test"), $("b-back")], status: bSay,
+    send: (to)=>apiPublish("/send", { text, to }), done: ()=>{ pb.innerHTML = ""; pbChanged(); } });
+};
 
 openPage("users");
 (async ()=>{
