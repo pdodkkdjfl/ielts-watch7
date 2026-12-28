@@ -83,13 +83,19 @@ function choiceLines(user) {
   return `${R}📍 ${esc(centres)}\n${R}📝 ${esc(types)}`;
 }
 
+export const everyLabel = (n) => `كل ${n} ${n > 10 ? "دقيقة" : "دقائق"}`;
+
+// ترافق الأزرار السفلية عند /start و/settings
+export const fmtHome = (user) =>
+  `⚙️ <b>إعداداتك</b>\n<blockquote>${choiceLines(user)}\n${user.active ? "🟢 المراقبة تعمل" : "🔴 المراقبة متوقفة"}</blockquote>\nاستعمل الأزرار أسفل الشاشة 👇`;
+
 // تُرسل عند بدء المراقبة
 export const fmtStarted = (user) =>
-  `✅ <b>بدأت المراقبة</b>\n<blockquote>${choiceLines(user)}</blockquote>\nسيصلك تنبيه تلقائيًا عند ظهور موعد جديد يطابق اختياراتك.\n\n🔔 لا تكتم إشعارات البوت، فالمواعيد قد تُحجز بسرعة.\n⚙️ لتغيير اختياراتك أرسل /settings`;
+  `✅ <b>بدأت المراقبة</b>\n<blockquote>${choiceLines(user)}</blockquote>\nسيصلك تنبيه تلقائيًا عند ظهور موعد جديد يطابق اختياراتك.\n\n🔔 لا تكتم إشعارات البوت، فالمواعيد قد تُحجز بسرعة.\n⚙️ لتغيير اختياراتك استعمل الأزرار أسفل الشاشة.`;
 
 // الأمر /status
 export function fmtStatus(user, last, now = Date.now()) {
-  const every = `كل ${user.interval} ${user.interval > 10 ? "دقيقة" : "دقائق"}`;
+  const every = everyLabel(user.interval);
   const state = user.active ? `🟢 <b>تعمل</b> · ${every}` : `🔴 <b>متوقفة</b> · ${every}`;
   return `📊 <b>حالة المراقبة</b>\n<blockquote>${state}\n${choiceLines(user)}</blockquote>\n<b>آخر فحص</b>\n${lastCheckQuote(last, now)}`;
 }
