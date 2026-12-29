@@ -1,5 +1,5 @@
 // ===== تنسيق نصوص الرسائل (عرض فقط، بلا أي منطق مراقبة) =====
-import { CENTERS, TEST_TYPES, WRITING_FORMAT } from "./config.js";
+import { CENTERS, TEST_TYPES, WRITING_FORMAT, WATCH_HOURS } from "./config.js";
 
 const TZ = "Africa/Algiers";
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
@@ -61,11 +61,13 @@ export function fmtFound(items) {
   return `📊 <b>مواعيد قديمة رصدها البوت</b>\n${quotes.join("\n")}\n<i>قد تكون هذه المواعيد حُجزت. تصلك المواعيد الجديدة تلقائيًا حسب اختياراتك.</i>`;
 }
 
+const hoursLine = `🕘 ساعات المراقبة: ${WATCH_HOURS} يوميًا`;
+
 function lastCheckQuote(last, now) {
-  if (!last) return "<blockquote>لم يتم إجراء أي فحص بعد.</blockquote>";
+  if (!last) return `<blockquote>لم يتم إجراء أي فحص بعد.</blockquote>\n${hoursLine}`;
   const nothingNew = last.ok && !last.blocked && !last.newSlots;
   const text = nothingNew ? "📭 لا توجد مواعيد جديدة" : esc(last.text);
-  return `<blockquote>🕒 ${fmtWhen(last.at, now)}\n${text}</blockquote>`;
+  return `<blockquote>🕒 ${fmtWhen(last.at, now)}\n${text}</blockquote>\n${hoursLine}`;
 }
 
 // زر «حالة الفحص»
@@ -91,7 +93,7 @@ export const fmtHome = (user) =>
 
 // تُرسل عند بدء المراقبة
 export const fmtStarted = (user) =>
-  `✅ <b>بدأت المراقبة</b>\n<blockquote>${choiceLines(user)}</blockquote>\nسيصلك تنبيه تلقائيًا عند ظهور موعد جديد يطابق اختياراتك.\n\n🔔 لا تكتم إشعارات البوت، فالمواعيد قد تُحجز بسرعة.\n⚙️ لتغيير اختياراتك استعمل الأزرار أسفل الشاشة.`;
+  `✅ <b>بدأت المراقبة</b>\n<blockquote>${choiceLines(user)}</blockquote>\nسيصلك تنبيه تلقائيًا عند ظهور موعد جديد يطابق اختياراتك.\n${hoursLine}\n\n🔔 لا تكتم إشعارات البوت، فالمواعيد قد تُحجز بسرعة.\n⚙️ لتغيير اختياراتك استعمل الأزرار أسفل الشاشة.`;
 
 // الأمر /status
 export function fmtStatus(user, last, now = Date.now()) {

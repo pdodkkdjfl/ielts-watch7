@@ -1,7 +1,7 @@
 // ===== دالة المراقبة التي تعمل على جدول الـ Cron =====
 import { launch } from "@cloudflare/playwright";
 import { CENTERS, TEST_TYPES, EXAM_API, WRITING_FORMAT, OFFICIAL_BOOKING_URL } from "./config.js";
-import { listUsers, getSeen, putSeen, putLastStatus } from "./store.js";
+import { listUsers, getSeen, putSeen, getLastStatus, putLastStatus } from "./store.js";
 import { sendMessage } from "./telegram.js";
 import { fmtAlert } from "./format.js";
 import { logFound } from "./found.js";
@@ -152,6 +152,8 @@ export async function checkAvailabilityForDebug(env, center, type) {
   return { ok: Boolean(match), blocked, slots: match?.slots || [] };
 }
 
+const BLOCK_PAUSE_MS = 60 * 60 * 1000;
+
 export async function runWatch(env) {
   const token = env.BOT_TOKEN;
   const users = (await listUsers(env)).filter((u) => u.status === "approved" && u.active);
@@ -171,6 +173,10 @@ export async function runWatch(env) {
   }
 
   if (pairs.size === 0) return;
+
+  // رفضتنا البوابة قبل قليل: لا نطرق الباب من جديد قبل مرور ساعة
+  const last = await getLastStatus(env);
+  if (last?.blocked && Date.now() - last.at < BLOCK_PAUSE_MS) return;
 
   const { blocked, found } = await runPortalChecks(env, pairs);
   let newSlotsCount = 0;
