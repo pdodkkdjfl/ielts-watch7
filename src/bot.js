@@ -5,6 +5,7 @@ import { sendMessage, answerCallback, editMarkup } from "./telegram.js";
 import { fmtStatus, fmtLastCheck, fmtStarted, fmtHome, everyLabel } from "./format.js";
 import { WELCOME_TEXT, sendWelcome } from "./welcome.js";
 import { visibleCenters, activeChoices } from "./centers.js";
+import { channelCommand, channelButton, onChannelMember } from "./channel.js";
 import {
   sendWithKeyboard, buildKeyboard, buttonAction, centresMenu, typesMenu, everyMenu,
   ICON_SLOTS, ICON_PRESETS, iconsFrom, saveIcons, resetIcons,
@@ -59,6 +60,7 @@ export async function handleUpdate(update, env) {
   if (member?.chat.type === "private" && member.new_chat_member.status === "kicked") {
     await removeStopped(env, member.chat.id);
   }
+  if (member?.chat.type === "channel") return onChannelMember(env, member);
 }
 
 async function handleMessage(msg, env) {
@@ -92,6 +94,7 @@ async function handleMessage(msg, env) {
   }
 
   if (owner && /^\/icons\b/.test(text)) return setIcons(msg, text, user, env);
+  if (owner && /^\/channel\b/.test(text)) return channelCommand(env, from.id, text);
   if (text === "/status") {
     const last = await getLastStatus(env);
     return sendWithKeyboard(env, user, fmtStatus(await withActive(env, user), last));
@@ -195,6 +198,11 @@ async function handleCallback(cq, env) {
     await answerCallback(env.BOT_TOKEN, cq.id);
     const preset = ICON_PRESETS[Number(data.slice(3))];
     return preset ? applyIcons(user, env, iconsFrom(preset.items.map((x) => x.id))) : clearIcons(user, env);
+  }
+
+  if (owner && data.startsWith("ch:")) {
+    await answerCallback(env.BOT_TOKEN, cq.id);
+    return channelButton(env, from.id, data);
   }
 
   // قوائم الأزرار السفلية

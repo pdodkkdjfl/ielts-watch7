@@ -5,6 +5,7 @@ import { listUsers, getSeen, putSeen, getLastStatus, putLastStatus } from "./sto
 import { sendMessage } from "./telegram.js";
 import { fmtAlert } from "./format.js";
 import { logFound } from "./found.js";
+import { getChannel } from "./channel.js";
 
 const centerById = (id) => CENTERS.find((c) => c.id === id);
 const typeById = (id) => TEST_TYPES.find((t) => t.id === id);
@@ -181,6 +182,7 @@ export async function runWatch(env) {
   const { blocked, found } = await runPortalChecks(env, pairs);
   let newSlotsCount = 0;
   const logged = [];
+  const channel = await getChannel(env);
   for (const { center, type, slots } of found) {
     const seen = await getSeen(env, center.id, type.id);
     const fresh = slots.filter((s) => !seen.has(s.key));
@@ -194,6 +196,10 @@ export async function runWatch(env) {
       for (const u of recipients) {
         await sendMessage(token, u.id, text, { reply_markup: markup });
         await sleep(120);
+      }
+      // المشتركون أولا، ثم القناة إن ربطها المالك
+      if (channel) {
+        await sendMessage(token, channel.id, text, { reply_markup: markup }).catch((e) => console.log("channel failed", String(e)));
       }
       seen.add(slot.key);
       logged.push({ center, type, slot });
