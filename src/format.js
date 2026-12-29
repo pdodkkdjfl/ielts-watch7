@@ -1,5 +1,5 @@
 // ===== تنسيق نصوص الرسائل (عرض فقط، بلا أي منطق مراقبة) =====
-import { CENTERS, TEST_TYPES, WRITING_FORMAT, WATCH_HOURS } from "./config.js";
+import { CENTERS, TEST_TYPES, WRITING_FORMAT, WATCH_HOURS, WATCH_EVERY } from "./config.js";
 
 const TZ = "Africa/Algiers";
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
@@ -61,7 +61,14 @@ export function fmtFound(items) {
   return `📊 <b>مواعيد قديمة رصدها البوت</b>\n${quotes.join("\n")}\n<i>قد تكون هذه المواعيد حُجزت. تصلك المواعيد الجديدة تلقائيًا حسب اختياراتك.</i>`;
 }
 
-const hoursLine = `🕘 ساعات المراقبة: ${WATCH_HOURS} يوميًا`;
+const hoursLine = `🕘 ساعات المراقبة: من ${WATCH_HOURS.from} إلى ${WATCH_HOURS.to} يوميًا`;
+
+// هل نحن الآن داخل ساعات المراقبة؟
+function watchingNow(now) {
+  const t = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(now));
+  const { from, to } = WATCH_HOURS;
+  return from <= to ? t >= from && t <= to : t >= from || t <= to; // الشكل الثاني لفترة تعبر منتصف الليل
+}
 
 function lastCheckQuote(last, now) {
   if (!last) return `<blockquote>لم يتم إجراء أي فحص بعد.</blockquote>\n${hoursLine}`;
@@ -85,8 +92,6 @@ function choiceLines(user) {
   return `${R}📍 ${esc(centres)}\n${R}📝 ${esc(types)}`;
 }
 
-export const everyLabel = (n) => `كل ${n} ${n > 10 ? "دقيقة" : "دقائق"}`;
-
 // ترافق الأزرار السفلية عند /start و/settings
 export const fmtHome = (user) =>
   `⚙️ <b>إعداداتك</b>\n<blockquote>${choiceLines(user)}\n${user.active ? "🟢 المراقبة تعمل" : "🔴 المراقبة متوقفة"}</blockquote>\nاستعمل الأزرار أسفل الشاشة 👇`;
@@ -97,7 +102,8 @@ export const fmtStarted = (user) =>
 
 // الأمر /status
 export function fmtStatus(user, last, now = Date.now()) {
-  const every = everyLabel(user.interval);
-  const state = user.active ? `🟢 <b>تعمل</b> · ${every}` : `🔴 <b>متوقفة</b> · ${every}`;
+  const state = !user.active ? "🔴 <b>متوقفة</b>"
+    : watchingNow(now) ? `🟢 <b>تعمل الآن</b> · ${WATCH_EVERY}`
+      : `🌙 <b>متوقفة الآن</b> · تبدأ عند ${WATCH_HOURS.from}`;
   return `📊 <b>حالة المراقبة</b>\n<blockquote>${state}\n${choiceLines(user)}</blockquote>\n<b>آخر فحص</b>\n${lastCheckQuote(last, now)}`;
 }

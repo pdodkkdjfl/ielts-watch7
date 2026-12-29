@@ -1,13 +1,13 @@
 // ===== منطق البوت: الأوامر والأزرار ونظام الموافقة =====
-import { TEST_TYPES, INTERVALS } from "./config.js";
+import { TEST_TYPES, WATCH_EVERY } from "./config.js";
 import { getUser, putUser, newUser, isOwner, getLastStatus, removeStopped } from "./store.js";
 import { sendMessage, answerCallback, editMarkup } from "./telegram.js";
-import { fmtStatus, fmtLastCheck, fmtStarted, fmtHome, everyLabel } from "./format.js";
+import { fmtStatus, fmtLastCheck, fmtStarted, fmtHome } from "./format.js";
 import { WELCOME_TEXT, sendWelcome } from "./welcome.js";
 import { visibleCenters, activeChoices } from "./centers.js";
 import { channelCommand, channelButton, onChannelMember } from "./channel.js";
 import {
-  sendWithKeyboard, buildKeyboard, buttonAction, centresMenu, typesMenu, everyMenu,
+  sendWithKeyboard, buildKeyboard, buttonAction, centresMenu, typesMenu,
   ICON_SLOTS, ICON_PRESETS, iconsFrom, saveIcons, resetIcons,
 } from "./keyboard.js";
 
@@ -30,7 +30,6 @@ async function buildMenu(user, owner, env) {
     callback_data: `t:${t.id}`,
   }));
 
-  const intervalRow = [{ text: `⏱ كل ${user.interval} دقائق`, callback_data: "iv" }];
   const goRow = [{
     text: user.active ? "✅ المراقبة تعمل" : "▶️ ابدأ المراقبة",
     callback_data: "go",
@@ -38,7 +37,7 @@ async function buildMenu(user, owner, env) {
 
   const statusRow = [{ text: "📊 حالة الفحص (Status)", callback_data: "status" }];
 
-  const rows = [...centreRows, typeRow, intervalRow, goRow, statusRow];
+  const rows = [...centreRows, typeRow, goRow, statusRow];
 
   // زر لوحة الإدارة — للمالك وحده، يفتح الـ Mini App
   if (owner && env.PUBLIC_BASE_URL) {
@@ -95,19 +94,18 @@ async function handleMessage(msg, env) {
 
   if (owner && /^\/icons\b/.test(text)) return setIcons(msg, text, user, env);
   if (owner && /^\/channel\b/.test(text)) return channelCommand(env, from.id, text);
-  if (text === "/status") {
+  const action = buttonAction(text);
+  if (text === "/status" || action === "oldEvery") {
     const last = await getLastStatus(env);
     return sendWithKeyboard(env, user, fmtStatus(await withActive(env, user), last));
   }
 
   const send = (t, reply_markup) => sendMessage(env.BOT_TOKEN, from.id, t, { reply_markup });
-  switch (buttonAction(text)) {
+  switch (action) {
     case "centres":
       return send("📍 <b>اختر الولايات</b>\nيمكنك اختيار أكثر من ولاية. ✓ = مُختار", await centresMenu(env, user));
     case "types":
       return send("📝 <b>اختر نوع الاختبار</b>\nيمكنك اختيار أكثر من نوع. ✓ = مُختار", typesMenu(user));
-    case "every":
-      return send("⏱ <b>اختر الوتيرة</b>", everyMenu(user));
     case "last":
       return sendWithKeyboard(env, user, fmtLastCheck(await getLastStatus(env)));
     case "go":
@@ -143,7 +141,7 @@ async function startWatching(user, env, send) {
   return sendWithKeyboard(env, user, fmtStarted(await withActive(env, user)));
 }
 
-// /icons للمالك: مجموعات جاهزة، أو 6 رموز Premium في الرسالة نفسها بترتيب الأزرار
+// /icons للمالك: مجموعات جاهزة، أو رموز Premium في الرسالة نفسها بترتيب الأزرار
 async function setIcons(msg, text, user, env) {
   if (/^\/icons\s+off$/.test(text)) return clearIcons(user, env);
   const ids = (msg.entities || []).filter((e) => e.type === "custom_emoji")
@@ -225,9 +223,7 @@ async function handleCallback(cq, env) {
     toggle(user.types, id);
     note = "تم";
   } else if (data === "iv") {
-    const i = INTERVALS.indexOf(user.interval);
-    user.interval = INTERVALS[(i + 1) % INTERVALS.length];
-    note = `كل ${user.interval} دقائق`;
+    note = `الفحص ${WATCH_EVERY}`; // زر قديم محذوف: يختفي عند تحديث الأزرار
   } else if (data === "go") {
     if ((await activeChoices(env, user.centres)).length === 0) {
       return answerCallback(env.BOT_TOKEN, cq.id, "اختر مركزا واحدا على الأقل");
@@ -251,7 +247,7 @@ async function handleCallback(cq, env) {
 async function handleChoice(cq, data, user, env) {
   const id = data.slice(3);
   let note = "تم";
-  let menu;
+  let menu = { inline_keyboard: [] };
   if (data.startsWith("mc:")) {
     if ((await visibleCenters(env)).some((c) => c.id === id)) toggle(user.centres, id);
     else note = "هذه الولاية غير متوفرة حاليا";
@@ -260,16 +256,11 @@ async function handleChoice(cq, data, user, env) {
     if (TEST_TYPES.some((t) => t.id === id)) toggle(user.types, id);
     menu = typesMenu(user);
   } else {
-    const n = Number(id);
-    if (!INTERVALS.includes(n) || n === user.interval) return answerCallback(env.BOT_TOKEN, cq.id, note);
-    user.interval = n;
-    menu = everyMenu(user);
+    note = `الفحص ${WATCH_EVERY}`; // قائمة وتيرة قديمة: نزيل أزرارها
   }
   await putUser(env, user);
   await editMarkup(env.BOT_TOKEN, user.id, cq.message.message_id, menu);
   await answerCallback(env.BOT_TOKEN, cq.id, note);
-  // الوتيرة مكتوبة على زر سفلي، ولا يتغير إلا برسالة جديدة
-  if (data.startsWith("mi:")) await sendWithKeyboard(env, user, `⏱ الوتيرة: <b>${everyLabel(user.interval)}</b>`);
 }
 
 function toggle(arr, id) {

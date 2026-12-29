@@ -1,9 +1,8 @@
 // ===== الأزرار السفلية الثابتة + قوائم الاختيار + أيقونات Premium =====
-import { TEST_TYPES, INTERVALS } from "./config.js";
+import { TEST_TYPES } from "./config.js";
 import { isOwner } from "./store.js";
 import { sendMessage } from "./telegram.js";
 import { visibleCenters } from "./centers.js";
-import { everyLabel } from "./format.js";
 
 const ICONS_KEY = "button_icons";
 
@@ -12,7 +11,6 @@ export const ICON_SLOTS = [
   { id: "centres", emoji: "📍", name: "الولايات" },
   { id: "types", emoji: "📝", name: "نوع الاختبار" },
   { id: "last", emoji: "📊", name: "آخر فحص" },
-  { id: "every", emoji: "⏱", name: "الوتيرة" },
   { id: "go", emoji: "🔔", name: "المراقبة" },
   { id: "contact", emoji: "💬", name: "تواصل معنا" },
 ];
@@ -22,13 +20,13 @@ const set = (name, ...pairs) => ({ name, items: pairs.map(([emoji, id]) => ({ em
 export const ICON_PRESETS = [
   set("ملونة كلاسيكية",
     ["🗺", "5415803062738504079"], ["📝", "5334882760735598374"], ["📊", "5431577498364158238"],
-    ["⏰", "5413704112220949842"], ["🔔", "5242628160297641831"], ["💬", "5465300082628763143"]),
+    ["🔔", "5242628160297641831"], ["💬", "5465300082628763143"]),
   set("ملونة حيوية",
     ["🌍", "5399898266265475100"], ["🎓", "5375163339154399459"], ["🔍", "5188217332748527444"],
-    ["⚡️", "5431449001532594346"], ["👀", "5424885441100782420"], ["🗣", "5370765563226236970"]),
+    ["👀", "5424885441100782420"], ["🗣", "5370765563226236970"]),
   set("خطوط بسيطة",
     ["📍", "6042011682497106307"], ["✏️", "6039779802741739617"], ["📊", "5936143551854285132"],
-    ["⏰", "5983150113483134607"], ["🔔", "6039486778597970865"], ["💬", "6030784887093464891"]),
+    ["🔔", "6039486778597970865"], ["💬", "6030784887093464891"]),
 ];
 export const iconsFrom = (ids) => Object.fromEntries(ICON_SLOTS.map((s, i) => [s.id, ids[i]]));
 
@@ -49,7 +47,7 @@ export function buildKeyboard(user, owner, icons) {
   };
   const keyboard = [
     [btn("centres", "الولايات", "primary"), btn("types", "نوع الاختبار", "primary")],
-    [btn("last", "آخر فحص"), btn("every", everyLabel(user.interval))],
+    [btn("last", "آخر فحص")],
     [btn("go", user.active ? "المراقبة تعمل" : "ابدأ المراقبة", "success")],
     [btn("contact", "تواصل معنا")],
   ];
@@ -69,7 +67,8 @@ export async function sendWithKeyboard(env, user, text) {
 // نص الزر المضغوط → الإجراء (مع الرمز أو بدونه)
 export function buttonAction(text) {
   const label = text.replace(/^[^\p{L}]+/u, "").trim();
-  if (/^كل \d+ (دقائق|دقيقة)$/.test(label)) return "every";
+  // زر الوتيرة المحذوف: يبقى ظاهرا عند المشتركين القدامى حتى تصلهم رسالة جديدة
+  if (/^كل \d+ (دقائق|دقيقة)$/.test(label)) return "oldEvery";
   return {
     "الولايات": "centres", "نوع الاختبار": "types", "آخر فحص": "last",
     "ابدأ المراقبة": "go", "المراقبة تعمل": "go", "تواصل معنا": "contact", "لوحة الإدارة": "admin",
@@ -89,7 +88,3 @@ export async function centresMenu(env, user) {
 export const typesMenu = (user) => ({
   inline_keyboard: [TEST_TYPES.map((t) => option(t.name_ar, `mt:${t.id}`, user.types.includes(t.id)))],
 });
-export const everyMenu = (user) => {
-  const b = INTERVALS.map((n) => option(everyLabel(n), `mi:${n}`, user.interval === n));
-  return { inline_keyboard: [b.slice(0, 2), b.slice(2, 4), b.slice(4)] };
-};
