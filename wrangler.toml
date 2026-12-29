@@ -1,4 +1,4 @@
-name = "ielts-watch"
+name = "ielts-watch7"
 main = "src/index.js"
 compatibility_date = "2025-09-15"
 compatibility_flags = ["nodejs_compat"]
@@ -11,7 +11,7 @@ binding = "ASSETS"
 # تخزين الحالة: المستخدمون، الإعدادات، المواعيد المرصودة سابقا
 [[kv_namespaces]]
 binding = "STATE"
-id = "bc1877c4bfe54e53834f41d7ef557c7c"
+id = ""
 
 # Browser Run عبر Cloudflare Playwright
 [browser]
@@ -21,13 +21,13 @@ binding = "BROWSER"
 # كل دقيقتين من 20:48 إلى 23:58 بتوقيت الجزائر، ثم توقف حتى اليوم التالي.
 # الأوقات هنا بتوقيت UTC (الجزائر = UTC+1). عند تغييرها غيّر أيضا WATCH_HOURS في src/config.js.
 [triggers]
-crons = ["48,54 19 * * *", "*/2 20-22 * * *"]
+crons = ["*/2 14,15,16 * * *"]
 
 [vars]
 # اسم المستخدم المالك (احتياطي). الأفضل ضبط OWNER_ID الرقمي لاحقا لأن اسم المستخدم قد يتغيّر.
 OWNER_USERNAME = "devvbox"
 OWNER_ID = "5256675331"  # رقم حساب المالك في تيليغرام
-PUBLIC_BASE_URL = "https://ielts-watch.mahdichahn.workers.dev"
+PUBLIC_BASE_URL = ""
 
 # الأسرار تُضبط بأمان بالأوامر التالية (لا تُكتب هنا ولا تُرفع إلى git):
 #   wrangler secret put BOT_TOKEN
