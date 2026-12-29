@@ -7,7 +7,7 @@
 // لا يُستخدم أي طلب خلف تسجيل دخول أو خلف حماية، ولا يُزوّر أي كوكي.
 
 // ساعات المراقبة كما تظهر للمستخدمين (الجدول الفعلي في wrangler.toml)
-export const WATCH_HOURS = "من 09:00 إلى 12:10";
+export const WATCH_HOURS = "من 20:48 إلى 23:58";
 
 export const EXAM_API =
   "https://ieltsregistration.britishcouncil.org/modernisation/api/districts/flexible/exams/PF~IELTS/exam-dates?lang=ar";
