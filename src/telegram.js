@@ -1,4 +1,5 @@
 // ===== أدوات الاتصال بـ Telegram Bot API =====
+import { premiumText, premiumMarkup } from "./premium.js";
 
 export function api(token, method) {
   return `https://api.telegram.org/bot${token}/${method}`;
@@ -17,8 +18,25 @@ export async function tg(token, method, payload) {
   return res;
 }
 
-export const sendMessage = (token, chat_id, text, extra = {}) =>
-  tg(token, "sendMessage", { chat_id, text, parse_mode: "HTML", disable_web_page_preview: true, ...extra });
+let premiumRefused = false; // حتى لا نرسل كل رسالة مرتين إن انتهى Premium
+
+export async function sendMessage(token, chat_id, text, extra = {}) {
+  const send = (body, more) => tg(token, "sendMessage", { chat_id, text: body, parse_mode: "HTML", disable_web_page_preview: true, ...more });
+  // معرّفات القنوات سالبة، والقنوات لا تدعم الرموز المميزة
+  if (premiumRefused || !(Number(chat_id) > 0)) return send(text, extra);
+
+  const rich = premiumText(text);
+  const markup = premiumMarkup(extra.reply_markup);
+  const changed = rich !== text || JSON.stringify(markup) !== JSON.stringify(extra.reply_markup);
+  if (!changed) return send(text, extra);
+
+  const res = await send(rich, { ...extra, reply_markup: markup });
+  if (res.status !== 400) return res;
+  // رُفضت: نرسل الرموز العادية حتى لا يضيع أي تنبيه
+  const retry = await send(text, extra);
+  if (retry.ok) premiumRefused = true;
+  return retry;
+}
 
 export const answerCallback = (token, id, text = "") =>
   tg(token, "answerCallbackQuery", { callback_query_id: id, text });
