@@ -1,4 +1,5 @@
 // ===== تحويل تنبيهات المواعيد إلى قناة تيليغرام يختارها المالك =====
+// لا يصل إلى القناة إلا تنبيه الموعد الجديد (من watch.js): لا حالة فحص ولا أخطاء ولا رسائل عامة.
 import { tg, sendMessage } from "./telegram.js";
 import { isOwner } from "./store.js";
 import { esc } from "./format.js";
@@ -10,10 +11,7 @@ export async function getChannel(env) {
 }
 
 const nameOf = (c) => `<b>${esc(c.title || "القناة")}</b>${c.username ? ` (@${c.username})` : ""}`;
-const manageButtons = { inline_keyboard: [
-  [{ text: "📤 أرسل تجربة", callback_data: "ch:test", style: "primary" }],
-  [{ text: "⏹ أوقف التحويل", callback_data: "ch:off", style: "danger" }],
-] };
+const manageButtons = { inline_keyboard: [[{ text: "⏹ أوقف التحويل", callback_data: "ch:off", style: "danger" }]] };
 
 const HELP = `📣 <b>تحويل التنبيهات إلى قناة</b>
 
@@ -44,7 +42,7 @@ async function linkChannel(env, ownerId, ref) {
   await env.STATE.put(KEY, JSON.stringify(channel));
   const open = channel.username ? "\n\n⚠️ القناة عامة: كل من يدخلها يرى التنبيهات، حتى من لم يشترك في البوت." : "";
   return sendMessage(env.BOT_TOKEN, ownerId,
-    `✅ تم الربط بقناة ${nameOf(channel)}\nكل موعد جديد يرصده البوت سيُنشر فيها أيضًا.${open}`,
+    `✅ تم الربط بقناة ${nameOf(channel)}\nكل موعد جديد يرصده البوت سيُنشر فيها أيضًا، ولا يُنشر فيها أي شيء آخر.${open}`,
     { reply_markup: manageButtons });
 }
 
@@ -62,7 +60,7 @@ export async function channelCommand(env, ownerId, text) {
     : sendMessage(env.BOT_TOKEN, ownerId, HELP);
 }
 
-// أزرار الربط والتجربة والإيقاف (للمالك فقط)
+// أزرار الربط والإيقاف (للمالك فقط)
 export async function channelButton(env, ownerId, data) {
   const say = (t) => sendMessage(env.BOT_TOKEN, ownerId, t);
   if (data.startsWith("ch:on:")) return linkChannel(env, ownerId, Number(data.slice(6)));
@@ -71,10 +69,6 @@ export async function channelButton(env, ownerId, data) {
   if (data === "ch:off") {
     await env.STATE.delete(KEY);
     return say(`⏹ توقف تحويل التنبيهات إلى قناة ${nameOf(channel)}. تنبيهات المشتركين لم تتغير.`);
-  }
-  if (data === "ch:test") {
-    const res = await sendMessage(env.BOT_TOKEN, channel.id, "🧪 رسالة تجربة: هنا ستُنشر تنبيهات مواعيد IELTS الجديدة.");
-    return say(res.ok ? "✅ وصلت التجربة إلى القناة." : "⚠️ لم تصل التجربة. تأكد أن البوت مشرف في القناة ويستطيع النشر.");
   }
 }
 
