@@ -4,11 +4,12 @@ import { runWatch, checkAvailabilityForDebug } from "./watch.js";
 import { CENTERS, TEST_TYPES } from "./config.js";
 import { listUsers, getUser, putUser, deleteUser, isOwner } from "./store.js";
 import { verifyInitData } from "./telegram.js";
-import { sendMessage, sendPhoto, fitsCaption } from "./telegram.js";
+import { sendMessage } from "./telegram.js";
 import { sendWithKeyboard } from "./keyboard.js";
 import { defaultWelcome, getCustomWelcome, saveWelcome, resetWelcome, welcomeError } from "./welcome.js";
 import { listCenters, saveVisibility, isMonitored } from "./centers.js";
 import { listFound, publicFound, foundMessage, sendToApproved, MAX_BATCH } from "./found.js";
+import { sendPhoto, fitsCaption } from "./telegram.js";
 
 export default {
   async fetch(request, env, ctx) {
