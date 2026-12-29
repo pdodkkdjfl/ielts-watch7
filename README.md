@@ -74,7 +74,7 @@ https://developers.cloudflare.com/browser-run/playwright/
 ## بنية المشروع
 ```
 wrangler.toml        إعدادات Cloudflare (KV, Cron, المتغيرات)
-src/config.js        المراكز، الأنواع، الوتيرة، رابط المواعيد العام
+src/config.js        المراكز، الأنواع، ساعات المراقبة، رابط المواعيد العام
 src/telegram.js      اتصال Telegram API + تحقق initData للـ Mini App
 src/premium.js       رموز Premium داخل الرسائل
 src/store.js         التخزين على KV (مستخدمون + مواعيد مرصودة)

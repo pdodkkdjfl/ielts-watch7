@@ -6,8 +6,9 @@
 //   body: { daysToNearestCdExam:0, districtIds:[<id>], onComputerWritingFormat:1, examModule:<n> }
 // لا يُستخدم أي طلب خلف تسجيل دخول أو خلف حماية، ولا يُزوّر أي كوكي.
 
-// ساعات المراقبة كما تظهر للمستخدمين (الجدول الفعلي في wrangler.toml)
-export const WATCH_HOURS = "من 20:48 إلى 23:58";
+// ساعات المراقبة ووتيرتها كما تظهر للمستخدمين، بتوقيت الجزائر (الجدول الفعلي في wrangler.toml)
+export const WATCH_HOURS = { from: "20:48", to: "23:58" };
+export const WATCH_EVERY = "كل دقيقتين";
 
 export const EXAM_API =
   "https://ieltsregistration.britishcouncil.org/modernisation/api/districts/flexible/exams/PF~IELTS/exam-dates?lang=ar";
@@ -31,8 +32,6 @@ export const TEST_TYPES = [
 
 // صيغة الكتابة: 1 = على الحاسوب (computer-delivered). نراقبها افتراضيا.
 export const WRITING_FORMAT = 1;
-
-export const INTERVALS = [5, 10, 15, 30, 60];
 
 export const OFFICIAL_BOOKING_URL =
   "https://ieltsregistration.britishcouncil.org/ors/find-test";

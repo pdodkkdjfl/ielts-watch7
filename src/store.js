@@ -54,7 +54,6 @@ export function newUser(id, username, name, owner) {
     status: owner ? "approved" : "pending", // المالك مقبول تلقائيا
     centres: [],
     types: ["academic", "general"],
-    interval: 5,
     active: false,
     created: Date.now(),
   };
