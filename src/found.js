@@ -63,13 +63,13 @@ export async function foundMessage(env, ids) {
 }
 
 // يرسل لدفعة من المقبولين فقط، ويزيل من أوقف البوت (تيليغرام يرد 403)
-export async function sendToApproved(env, text, userIds) {
+export async function sendToApproved(env, text, userIds, photo) {
   let sent = 0, failed = 0;
   const removed = [];
   for (const id of userIds) {
     const user = await getUser(env, id);
     if (user?.status !== "approved") continue;
-    const status = await sendWithKeyboard(env, user, text).then((r) => r.status, () => 0);
+    const status = await sendWithKeyboard(env, user, text, photo).then((r) => r.status, () => 0);
     if (status === 200) sent++;
     else if (status === 403 && await removeStopped(env, user.id)) removed.push(user.id);
     else failed++;

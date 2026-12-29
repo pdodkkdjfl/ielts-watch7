@@ -1,7 +1,7 @@
 // ===== الأزرار السفلية الثابتة + قوائم الاختيار + أيقونات Premium =====
 import { TEST_TYPES } from "./config.js";
 import { isOwner } from "./store.js";
-import { sendMessage } from "./telegram.js";
+import { sendMessage, sendPhoto, fitsCaption } from "./telegram.js";
 import { visibleCenters } from "./centers.js";
 
 const ICONS_KEY = "button_icons";
@@ -56,9 +56,17 @@ export function buildKeyboard(user, owner, icons) {
 }
 
 // يرسل رسالة ومعها الأزرار السفلية. إن رُفضت الأيقونات نعيد الإرسال بالرموز العادية.
-export async function sendWithKeyboard(env, user, text) {
+export async function sendWithKeyboard(env, user, text, photo) {
   const owner = isOwner(env, user.id, user.username);
-  const send = (icons) => sendMessage(env.BOT_TOKEN, user.id, text, { reply_markup: buildKeyboard(user, owner, icons) });
+  if (photo && !fitsCaption(text)) { // نص طويل: الصورة وحدها ثم النص
+    const res = await sendPhoto(env.BOT_TOKEN, user.id, photo, "");
+    if (!res.ok) return res;
+    photo = null;
+  }
+  const send = (icons) => {
+    const extra = { reply_markup: buildKeyboard(user, owner, icons) };
+    return photo ? sendPhoto(env.BOT_TOKEN, user.id, photo, text, extra) : sendMessage(env.BOT_TOKEN, user.id, text, extra);
+  };
   const icons = await getIcons(env);
   const res = await send(icons);
   return icons && res.status === 400 ? send(null) : res;

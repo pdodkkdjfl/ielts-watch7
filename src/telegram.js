@@ -5,12 +5,21 @@ export function api(token, method) {
   return `https://api.telegram.org/bot${token}/${method}`;
 }
 
+// رفع ملف يحتاج نموذج multipart بدل JSON
+function toForm(payload) {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(payload)) {
+    if (value === undefined) continue;
+    if (value instanceof Blob) form.append(key, value, "photo.jpg");
+    else form.append(key, typeof value === "object" ? JSON.stringify(value) : String(value));
+  }
+  return form;
+}
+
 export async function tg(token, method, payload) {
-  const res = await fetch(api(token, method), {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(payload),
-  });
+  const res = await fetch(api(token, method), payload.photo instanceof Blob
+    ? { method: "POST", body: toForm(payload) }
+    : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
   // لا نرمي خطأ قاتلا حتى لا تتوقف الدورة كلها بسبب مستخدم واحد
   if (!res.ok) {
     console.log("telegram error", method, res.status, await res.text());
@@ -20,8 +29,9 @@ export async function tg(token, method, payload) {
 
 let premiumRefused = false; // حتى لا نرسل كل رسالة مرتين إن انتهى Premium
 
-export async function sendMessage(token, chat_id, text, extra = {}) {
-  const send = (body, more) => tg(token, "sendMessage", { chat_id, text: body, parse_mode: "HTML", disable_web_page_preview: true, ...more });
+// field: الحقل الذي يحمل النص (text أو caption)
+async function sendRich(token, method, chat_id, field, text, extra) {
+  const send = (body, more) => tg(token, method, { chat_id, [field]: body, parse_mode: "HTML", ...more });
   // معرّفات القنوات سالبة، والقنوات لا تدعم الرموز المميزة
   if (premiumRefused || !(Number(chat_id) > 0)) return send(text, extra);
 
@@ -37,6 +47,17 @@ export async function sendMessage(token, chat_id, text, extra = {}) {
   if (retry.ok) premiumRefused = true;
   return retry;
 }
+
+export const sendMessage = (token, chat_id, text, extra = {}) =>
+  sendRich(token, "sendMessage", chat_id, "text", text, { disable_web_page_preview: true, ...extra });
+
+// photo: ملف (Blob) أو file_id لصورة سبق رفعها
+export const sendPhoto = (token, chat_id, photo, caption, extra = {}) =>
+  sendRich(token, "sendPhoto", chat_id, "caption", caption, { photo, ...extra });
+
+// حد تيليغرام للنص تحت الصورة. الأطول منه يُرسل في رسالة تالية.
+const MAX_CAPTION = 1024;
+export const fitsCaption = (text) => text.replace(/<[^>]*>/g, "").replace(/&\w+;/g, " ").length <= MAX_CAPTION;
 
 export const answerCallback = (token, id, text = "") =>
   tg(token, "answerCallbackQuery", { callback_query_id: id, text });

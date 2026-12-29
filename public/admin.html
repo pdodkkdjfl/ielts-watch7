@@ -64,7 +64,12 @@
   .status{text-align:center;font-size:13.5px;line-height:1.7;min-height:24px;color:var(--mut);} .status.bad{color:var(--red);}
 
   .count{display:flex;justify-content:flex-end;padding:8px 6px 0;font-size:13px;color:var(--mut);} .count.bad{color:var(--red);}
-  #pb{min-height:260px;} #pb:empty::before{content:"اكتب رسالتك هنا…";color:var(--mut);}
+  .add{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:12px 14px;margin-top:10px;font-weight:600;color:var(--acc);cursor:pointer;position:relative;}
+  .add input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer;} .add:focus-within{outline:2px solid var(--acc);outline-offset:2px;}
+  .photo{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:10px 14px;margin-top:10px;} .photo img{width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none;}
+  .pvimg{display:block;width:100%;max-height:420px;object-fit:cover;border-radius:16px 16px 0 0;} .pvimg+.bub{border-radius:0 0 16px 4px;}
+  .pvimg.apart{border-radius:16px;margin-bottom:8px;} .pvimg.apart+.bub{border-radius:16px 16px 16px 4px;}
+  #pb{min-height:220px;} #pb:empty::before{content:"اكتب رسالتك هنا…";color:var(--mut);}
 
   .sw{width:50px;height:30px;border-radius:99px;background:var(--line);position:relative;flex:none;transition:background .15s;}
   .sw::after{content:"";position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s;}
@@ -79,7 +84,7 @@
 </style>
 </head>
 <body>
-<svg hidden><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol><symbol id="i-us" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.6c1.900.9 3 2.900 3 5.400"/></symbol><symbol id="i-ms" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4.500 4v-4H4z"/><path d="M8 9.200h8M8 12.200h5"/></symbol><symbol id="i-pn" viewBox="0 0 24 24"><path d="M12 21s7-6.200 7-11.500a7 7 0 1 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol><symbol id="i-se" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></symbol><symbol id="i-q" viewBox="0 0 24 24"><path d="M5 5v14M10 8h9M10 12h9M10 16h5"/></symbol><symbol id="i-cp" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></symbol><symbol id="i-ca" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8.5 15l2.3 2.3 4.2-4.6"/></symbol></svg>
+<svg hidden><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol><symbol id="i-us" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.6c1.900.9 3 2.900 3 5.400"/></symbol><symbol id="i-ms" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4.500 4v-4H4z"/><path d="M8 9.200h8M8 12.200h5"/></symbol><symbol id="i-pn" viewBox="0 0 24 24"><path d="M12 21s7-6.200 7-11.500a7 7 0 1 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol><symbol id="i-se" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></symbol><symbol id="i-q" viewBox="0 0 24 24"><path d="M5 5v14M10 8h9M10 12h9M10 16h5"/></symbol><symbol id="i-cp" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></symbol><symbol id="i-im" viewBox="0 0 24 24"><rect x="3.5" y="4.500" width="17" height="15" rx="3"/><circle cx="8.700" cy="9.500" r="1.600"/><path d="M4 17l5-4.500 3.500 3 3-2.500 4.500 4"/></symbol><symbol id="i-ca" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8.5 15l2.3 2.3 4.2-4.6"/></symbol></svg>
 <main>
   <section id="p-users">
     <div class="seg" role="tablist">
@@ -130,13 +135,15 @@
           <div id="pb" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="نص الرسالة للمشتركين" dir="auto" spellcheck="false"></div>
         </div>
         <div class="count" id="b-count" dir="ltr"></div>
+        <label class="add" id="b-add"><svg class="ic" aria-hidden="true"><use href="#i-im"/></svg>إضافة صورة<input type="file" id="b-file" accept="image/*" aria-label="إضافة صورة"></label>
+        <div class="photo" id="b-photo" hidden><img id="b-thumb" alt="الصورة المختارة"><div class="who"><b>صورة الرسالة</b><small id="b-note"></small></div><button class="remove" id="b-del">حذف</button></div>
         <button class="save" id="b-next">معاينة وإرسال</button>
         <div class="error" id="b-err" role="alert" hidden></div>
       </div>
       <div id="b-send" hidden>
         <h2>إرسال للمشتركين</h2>
         <p class="hint">هكذا ستصل الرسالة إلى كل مشترك مقبول.</p>
-        <div class="bub" id="b-pv" dir="auto"></div>
+        <img class="pvimg" id="b-img" alt="صورة الرسالة" hidden><div class="bub" id="b-pv" dir="auto"></div>
         <button class="save" id="b-go"></button>
         <div class="two"><button class="t" id="b-test">أرسل تجربة لي</button><button id="b-back">رجوع للتعديل</button></div>
         <div class="status" id="b-msg" role="status"></div>
@@ -355,17 +362,21 @@ $("f-list").onclick = (e)=>{
 };
 // إرسال على دفعات للمقبولين — مشترك بين «المواعيد» و«نشر للمشتركين»
 function goLabel(btn){ const n = users?.approved.length || 0; btn.textContent = `إرسال إلى المشتركين (${n})`; btn.disabled = !n; }
-function broadcast({ go, others, status, send, done }){
+function broadcast({ go, others, status, send, done, prepare, step = 20 }){
   const to = (users?.approved || []).map(u=>u.id);
   ask(`إرسال الرسالة إلى ${to.length} من المشتركين؟ لا يمكن التراجع بعد الإرسال.`, async (yes)=>{
     if(!yes || sending) return;
     sending = true; [go, ...others].forEach(b=>b.disabled = true);
+    if(prepare){
+      try{ await prepare(); }
+      catch(e){ sending = false; [go, ...others].forEach(b=>b.disabled = false); return status(`لم تُرسل الرسالة إلى أي مشترك: ${e.message}`, true); }
+    }
     let sent = 0, failed = 0, removed = 0;
     const sum = ()=>`وصلت إلى ${sent}` + (failed ? `، وفشلت مع ${failed}` : "") + (removed ? `، وأُزيل ${removed} أوقفوا البوت` : "");
     try{
-      for(let i = 0; i < to.length; i += 20){
+      for(let i = 0; i < to.length; i += step){
         status(`جارٍ الإرسال… ${i} من ${to.length}. لا تغلق اللوحة.`);
-        const r = await send(to.slice(i, i + 20));
+        const r = await send(to.slice(i, i + step));
         sent += r.sent; failed += r.failed; removed += r.removed.length;
         if(r.removed.length){ users.approved = users.approved.filter(u=>!r.removed.includes(u.id)); render(); }
       }
@@ -552,18 +563,59 @@ function bStep(send){
   $("m-tabs").hidden = send; $("b-edit").hidden = send; $("b-send").hidden = !send;
   $("b-test").disabled = $("b-back").disabled = false; scrollTo(0,0);
 }
+// الصورة المختارة: { blob, url, id } — id يعطيه تيليغرام بعد أول إرسال
+let photo = null;
+const MAX_CAPTION = 1024; // حد تيليغرام للنص تحت الصورة
+const plainLen = (text)=>text.replace(/<[^>]*>/g,"").replace(/&\w+;/g," ").length;
+function setPhoto(next){
+  if(photo) URL.revokeObjectURL(photo.url);
+  photo = next; $("b-file").value = "";
+  $("b-add").hidden = !!photo; $("b-photo").hidden = !photo;
+  if(photo) $("b-thumb").src = photo.url;
+  pbChanged();
+}
+// تصغير الصورة على الهاتف قبل الرفع
+async function shrink(file){
+  const src = URL.createObjectURL(file), img = new Image();
+  try{
+    img.src = src; await img.decode();
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(ok=>c.toBlob(ok, "image/jpeg", .88));
+    if(!blob) throw 0;
+    return blob;
+  }catch{ throw new Error("تعذّر فتح هذه الصورة. جرّب صورة JPG أو PNG."); }
+  finally{ URL.revokeObjectURL(src); }
+}
+$("b-file").onchange = async (e)=>{
+  const file = e.target.files[0]; if(!file) return;
+  bErr("");
+  try{ const blob = await shrink(file); setPhoto({ blob, url: URL.createObjectURL(blob) }); } catch(err){ $("b-file").value = ""; bErr(err.message); }
+};
+$("b-del").onclick = ()=>setPhoto(null);
+// يرسل الرسالة للمالك. مع صورة جديدة يحفظ معرّفها للإرسال للمشتركين.
+async function publishTest(text){
+  let body = { text, photo: photo?.id };
+  if(photo && !photo.id){ body = new FormData(); body.append("text", text); body.append("photo", photo.blob, "photo.jpg"); }
+  const target = photo, r = await apiPublish("/test", body);
+  if(target) target.id = r.photo;
+}
 function pbChanged(){
   const text = serialize(pb);
   if(!text && !pb.textContent.trim() && !pb.querySelector("br + br")) pb.innerHTML = ""; // يعيد نص الإرشاد
-  const n = text.replace(/<[^>]*>/g,"").replace(/&\w+;/g," ").length;
+  const n = plainLen(text);
   $("b-count").textContent = `${n} / ${MAX_TEXT}`;
   $("b-count").classList.toggle("bad", n > MAX_TEXT);
-  $("b-next").disabled = !n || n > MAX_TEXT;
+  $("b-next").disabled = (!n && !photo) || n > MAX_TEXT;
+  $("b-note").textContent = n > MAX_CAPTION ? "النص طويل: تصل الصورة أولا ثم النص بعدها" : "تظهر فوق النص";
   try{ text ? localStorage.setItem(DRAFT, text) : localStorage.removeItem(DRAFT); }catch{} // مسودة على هذا الهاتف
 }
 async function apiPublish(path, body){
+  const form = body instanceof FormData;
   const r = await fetch("/api/publish" + path, { method:"POST",
-    headers:{ "x-init-data": initData, "content-type":"application/json" }, body: JSON.stringify(body) });
+    headers:{ "x-init-data": initData, ...(!form && { "content-type":"application/json" }) }, body: form ? body : JSON.stringify(body) });
   const j = await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(r.status === 401 ? "انتهت الجلسة. أغلق اللوحة وافتحها من جديد، ونصك محفوظ." : j.error && r.status !== 400 ? j.error : "تعذّر تنفيذ الطلب. حاول مرة أخرى.");
   return j;
@@ -571,17 +623,25 @@ async function apiPublish(path, body){
 wireEditor(pb, pbChanged, bErr);
 try{ pb.innerHTML = toView(serialize(new DOMParser().parseFromString(toView(localStorage.getItem(DRAFT) || ""), "text/html").body)); }catch{}
 pbChanged();
-$("b-next").onclick = ()=>{ bErr(""); $("b-pv").innerHTML = toView(serialize(pb)); bSay(""); goLabel($("b-go")); bStep(true); };
+$("b-next").onclick = ()=>{
+  const text = serialize(pb);
+  bErr(""); $("b-pv").innerHTML = toView(text); $("b-pv").hidden = !text; bSay("");
+  $("b-img").hidden = !photo; $("b-img").classList.toggle("apart", !text || plainLen(text) > MAX_CAPTION);
+  if(photo) $("b-img").src = photo.url;
+  goLabel($("b-go")); bStep(true); };
 $("b-back").onclick = ()=>bStep(false);
 $("b-test").onclick = async ()=>{
   $("b-test").disabled = true; bSay("…");
-  try{ await apiPublish("/test", { text: serialize(pb) }); bSay("وصلتك التجربة في محادثة البوت."); } catch(e){ bSay(e.message, true); }
+  try{ await publishTest(serialize(pb)); bSay("وصلتك التجربة في محادثة البوت."); } catch(e){ bSay(e.message, true); }
   $("b-test").disabled = false;
 };
 $("b-go").onclick = ()=>{
   const text = serialize(pb);
   broadcast({ go: $("b-go"), others: [$("b-test"), $("b-back")], status: bSay,
-    send: (to)=>apiPublish("/send", { text, to }), done: ()=>{ pb.innerHTML = ""; pbChanged(); } });
+    // الصورة تُرفع مرة واحدة: تصل نسخة للمالك أولا، ولا يُرسل شيء للمشتركين إن رفضها تيليغرام
+    prepare: photo && !photo.id ? ()=>{ bSay("جارٍ رفع الصورة…"); return publishTest(text); } : null,
+    step: photo && plainLen(text) > MAX_CAPTION ? 10 : 20, // رسالتان لكل مشترك
+    send: (to)=>apiPublish("/send", { text, to, photo: photo?.id }), done: ()=>{ pb.innerHTML = ""; setPhoto(null); } });
 };
 
 openPage("users");
