@@ -2,10 +2,10 @@
 import { handleUpdate } from "./bot.js";
 import { runWatch, checkAvailabilityForDebug } from "./watch.js";
 import { CENTERS, TEST_TYPES } from "./config.js";
-import { listUsers, getUser, putUser, deleteUser, isOwner } from "./store.js";
+import { listUsers, getUser, deleteUser, isOwner } from "./store.js";
 import { verifyInitData } from "./telegram.js";
 import { sendMessage } from "./telegram.js";
-import { sendWithKeyboard } from "./keyboard.js";
+import { decide } from "./requests.js";
 import { defaultWelcome, getCustomWelcome, saveWelcome, resetWelcome, welcomeError } from "./welcome.js";
 import { listCenters, saveVisibility, isMonitored } from "./centers.js";
 import { listFound, publicFound, foundMessage, sendToApproved, MAX_BATCH } from "./found.js";
@@ -78,18 +78,7 @@ async function handleApi(url, request, env) {
     const user = await getUser(env, id);
     if (!user) return json({ error: "not found" }, 404);
 
-    const approve = url.pathname === "/api/approve";
-    user.status = approve ? "approved" : "rejected";
-    if (!approve) user.active = false; // الرفض يوقف تنبيهاته
-    await putUser(env, user);
-
-    // أبلغ المستخدم بالقرار
-    if (approve) {
-      await sendWithKeyboard(env, user, "✅ <b>تمت الموافقة على طلبك!</b>\nاختر الولاية ونوع الاختبار من الأزرار أسفل الشاشة، ثم اضغط «ابدأ المراقبة».");
-    } else {
-      await sendMessage(env.BOT_TOKEN, user.id, "عذرا، لم تتم الموافقة على طلبك.");
-    }
-
+    await decide(env, user, url.pathname === "/api/approve");
     return json({ ok: true, status: user.status });
   }
 

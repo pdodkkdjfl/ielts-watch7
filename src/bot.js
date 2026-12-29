@@ -6,6 +6,7 @@ import { fmtStatus, fmtLastCheck, fmtStarted, fmtHome } from "./format.js";
 import { WELCOME_TEXT, sendWelcome } from "./welcome.js";
 import { visibleCenters, activeChoices } from "./centers.js";
 import { channelCommand, channelButton, onChannelMember } from "./channel.js";
+import { notifyRequest, requestButton } from "./requests.js";
 import {
   sendWithKeyboard, buildKeyboard, buttonAction, centresMenu, typesMenu,
   ICON_SLOTS, ICON_PRESETS, iconsFrom, saveIcons, resetIcons,
@@ -75,10 +76,7 @@ async function handleMessage(msg, env) {
     await putUser(env, user);
     if (!owner) {
       // أبلغ المالك بطلب جديد
-      if (env.OWNER_ID) {
-        await sendMessage(env.BOT_TOKEN, env.OWNER_ID,
-          `👤 طلب جديد للانضمام\nالاسم: <b>${user.name || "—"}</b>\nالمعرّف: @${user.username || "—"} · ID <code>${user.id}</code>\nافتح «لوحة الإدارة» للقبول أو الرفض.`);
-      }
+      if (env.OWNER_ID) await notifyRequest(env, user);
       return sendWelcome(env, from.id);
     }
     await sendMessage(env.BOT_TOKEN, from.id, WELCOME_TEXT);
@@ -197,6 +195,8 @@ async function handleCallback(cq, env) {
     const preset = ICON_PRESETS[Number(data.slice(3))];
     return preset ? applyIcons(user, env, iconsFrom(preset.items.map((x) => x.id))) : clearIcons(user, env);
   }
+
+  if (owner && data.startsWith("rq:")) return requestButton(env, cq);
 
   if (owner && data.startsWith("ch:")) {
     await answerCallback(env.BOT_TOKEN, cq.id);
