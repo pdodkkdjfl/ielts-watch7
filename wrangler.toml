@@ -27,7 +27,7 @@ crons = ["*/2 14,15,16 * * *"]
 # اسم المستخدم المالك (احتياطي). الأفضل ضبط OWNER_ID الرقمي لاحقا لأن اسم المستخدم قد يتغيّر.
 OWNER_USERNAME = "devvbox"
 OWNER_ID = "5256675331"  # رقم حساب المالك في تيليغرام
-PUBLIC_BASE_URL = ""
+PUBLIC_BASE_URL = "https://ielts-watch7.belhadadji-mahdi-218.workers.dev"
 
 # الأسرار تُضبط بأمان بالأوامر التالية (لا تُكتب هنا ولا تُرفع إلى git):
 #   wrangler secret put BOT_TOKEN
