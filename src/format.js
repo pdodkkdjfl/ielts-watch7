@@ -26,15 +26,33 @@ export const cityOf = (center) => splitName(center)[0];
 
 export const fmtTime = (raw) => raw.replace(/^(\d{1,2}:\d{2}):00$/, "$1");
 
-export function fmtAlert(center, type, slot) {
-  const city = cityOf(center);
-  const lines = [`${R}📅 <b>${esc(fmtDate(slot.date))}</b>`];
-  if (slot.time) lines.push(`${R}🕘 <b>${esc(fmtTime(slot.time))}</b>`);
-  lines.push(`${R}📝 ${esc(type.name_ar)}${WRITING_FORMAT === 1 ? " · على الحاسوب" : ""}`);
-  // الموقع لا يرسل اسم المركز مع التواريخ، فنكتب المدينة فقط
-  lines.push(`${R}📍 ${esc(slot.venue || city)}`);
-  if (slot.fee) lines.push(`${R}💳 ${esc(slot.fee)}`);
-  return `🔔 <b>موعد IELTS جديد في ${esc(city)}</b>\n<blockquote>${lines.join("\n")}</blockquote>\n<i>الحجز بيدك من الموقع الرسمي.</i>`;
+// تنبيه واحد لولاية واحدة، فيه كل التواريخ والأنواع.
+// items: [{ type, listed, fresh: [slot] }] — listed: هل المدينة ظاهرة الآن في قائمة الموقع؟
+const MAX_DATES = 20;
+export function fmtAlert(center, items) {
+  const city = esc(cityOf(center));
+  const names = (types) => types.map((t) => esc(t)).join(" و ");
+  const dates = new Map(); // التاريخ → { slot, types }
+  for (const { type, fresh } of items) {
+    for (const slot of fresh) {
+      const x = dates.get(slot.key) || { slot, types: [] };
+      x.types.push(type.name_ar);
+      dates.set(slot.key, x);
+    }
+  }
+  const list = [...dates.values()].sort((a, b) => (a.slot.key < b.slot.key ? -1 : 1));
+  const lines = list.slice(0, MAX_DATES).map(({ slot, types }) =>
+    `${R}📅 <b>${esc(fmtDate(slot.date))}</b>`
+    + (slot.time ? ` · ${esc(fmtTime(slot.time))}` : "")
+    + (types.length < items.length ? ` · ${names(types)}` : "")); // التاريخ ليس لكل الأنواع
+  if (list.length > MAX_DATES) lines.push(`${R}… و${list.length - MAX_DATES} تاريخًا آخر في الموقع`);
+  lines.push(`${R}📝 ${names(items.map((x) => x.type.name_ar))}${WRITING_FORMAT === 1 ? " · على الحاسوب" : ""}`);
+  const only = list.length === 1 ? list[0].slot : {}; // المركز والسعر إن أرسلهما الموقع يوما
+  lines.push(`${R}📍 ${only.venue ? esc(only.venue) : city}`);
+  if (only.fee) lines.push(`${R}💳 ${esc(only.fee)}`);
+  const title = list.length === 1 ? `موعد IELTS جديد في ${city}</b>` : `مواعيد IELTS جديدة في ${city}</b> (${list.length})`;
+  const hint = items.every((x) => x.listed) ? "" : `\n⏳ إن لم تجد ${city} في قائمة المدن، حدّث الصفحة بعد ثوانٍ.`;
+  return `🔔 <b>${title}\n<blockquote>${lines.join("\n")}</blockquote>${hint}\n<i>الحجز بيدك من الموقع الرسمي.</i>`;
 }
 
 function fmtWhen(at, now) {
@@ -76,16 +94,6 @@ function lastCheckQuote(last, now) {
   const nothingNew = last.ok && !last.blocked && !last.newSlots;
   const text = nothingNew ? "📭 لا توجد مواعيد جديدة" : esc(last.text);
   return `<blockquote>🕒 ${fmtWhen(last.at, now)}\n${text}</blockquote>\n${hoursLine}`;
-}
-
-// عدة تواريخ جديدة للولاية والنوع نفسيهما، في رسالة واحدة
-const MAX_DATES = 20;
-export function fmtAlerts(center, type, slots) {
-  const city = cityOf(center);
-  const dates = slots.slice(0, MAX_DATES).map((s) => `${R}📅 <b>${esc(fmtDate(s.date))}</b>${s.time ? ` · ${esc(fmtTime(s.time))}` : ""}`);
-  if (slots.length > MAX_DATES) dates.push(`${R}… و${slots.length - MAX_DATES} تاريخًا آخر في الموقع`);
-  const about = `${R}📝 ${esc(type.name_ar)}${WRITING_FORMAT === 1 ? " · على الحاسوب" : ""}\n${R}📍 ${esc(city)}`;
-  return `🔔 <b>مواعيد IELTS جديدة في ${esc(city)}</b> (${slots.length})\n<blockquote>${about}</blockquote>\n<blockquote>${dates.join("\n")}</blockquote>\n<i>الحجز بيدك من الموقع الرسمي.</i>`;
 }
 
 // زر «حالة الفحص»

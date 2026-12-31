@@ -3,7 +3,7 @@ import { launch } from "@cloudflare/playwright";
 import { CENTERS, TEST_TYPES, EXAM_API, FLEXIBLE_API, EXAM_FORMAT, WRITING_FORMAT, OFFICIAL_BOOKING_URL, cityListUrl, flexibleListUrl } from "./config.js";
 import { listUsers, getSeen, putSeen, getLastStatus, putLastStatus } from "./store.js";
 import { sendMessage } from "./telegram.js";
-import { fmtAlert, fmtAlerts, fmtDate, cityOf, esc } from "./format.js";
+import { fmtAlert, esc } from "./format.js";
 import { logFound } from "./found.js";
 import { getChannel } from "./channel.js";
 
@@ -65,15 +65,15 @@ async function readDates(page, pairs, lists) {
     const ids = (c) => (c?.districtIds?.length ? c.districtIds : [center.districtId]);
     const requests = [{ url: EXAM_API, body: { daysToNearestCdExam: 0, daysToNearestPbExam: 0, districtIds: ids(city), examFormat: EXAM_FORMAT, ieltsModule: type.examModule } }];
     if (flex) requests.push({ url: FLEXIBLE_API, body: { daysToNearestCdExam: 0, districtIds: ids(flex), onComputerWritingFormat: WRITING_FORMAT, examModule: type.examModule } });
-    // الموقع لا يسمح بالحجز إلا في مدينة تظهر في قائمته. إن لم تصل القائمة لا نحكم، ونرسل كالمعتاد.
-    return { center, type, requests, open: Boolean(!regular || city || flex) };
+    // المدينة تظهر في قائمة الموقع بعد التاريخ بقليل (31 ديسمبر 2026)، فلا ننتظرها: ننبّه فورا ونوضح ذلك في الرسالة
+    return { center, type, requests, listed: Boolean(city || flex) };
   });
   const results = await ask(page, jobs.flatMap((j) => j.requests));
   const blocked = refusedBy(results);
   if (blocked) console.log("dates blocked (stop, no bypass)");
   const found = [];
   let unknown;
-  for (const { center, type, requests, open } of jobs) {
+  for (const { center, type, requests, listed } of jobs) {
     const [main, flexible] = results.splice(0, requests.length);
     if (main.status !== 200 || !main.data) {
       console.log("availability request failed", center.id, type.id, main.status, main.error || "");
@@ -86,7 +86,7 @@ async function readDates(page, pairs, lists) {
       unknown ??= read.unknown;
       for (const slot of read.slots) slots.set(slot.key, slot);
     }
-    found.push({ center, type, open, slots: [...slots.values()] });
+    found.push({ center, type, listed, slots: [...slots.values()] });
   }
   return { blocked, found, unknown };
 }
@@ -207,33 +207,6 @@ async function reportNewCities(env, lists) {
   });
 }
 
-// تواريخ ظهرت ومدينتها غير معروضة للحجز: للمالك وحده، مرة واحدة لكل تاريخ.
-// لا تُحسب مُرسلة، فتصل للمشتركين في أول فحص يجد المدينة معروضة.
-const EARLY = "early"; // ["algiers_jardy|academic|2027-01-24T", ...]
-const MAX_EARLY_DATES = 20;
-async function reportEarly(env, early) {
-  const before = JSON.parse(await env.STATE.get(EARLY) || "[]");
-  const idOf = ({ center, type, slot }) => `${center.id}|${type.id}|${slot.key}`;
-  const added = early.filter((x) => !before.includes(idOf(x)));
-  if (!added.length) return false;
-  const cities = new Map(); // المدينة → (التاريخ → الأنواع)
-  for (const { center, type, slot } of added) {
-    const dates = cities.get(cityOf(center)) || new Map();
-    dates.set(slot.date, [...dates.get(slot.date) || [], type.name_ar]);
-    cities.set(cityOf(center), dates);
-  }
-  const quotes = [...cities].map(([city, dates]) => {
-    const lines = [...dates].slice(0, MAX_EARLY_DATES).map(([date, types]) => `📅 ${esc(fmtDate(date))} · ${esc(types.join("، "))}`);
-    if (dates.size > MAX_EARLY_DATES) lines.push(`… و${dates.size - MAX_EARLY_DATES} تاريخًا آخر`);
-    return `<blockquote>📍 <b>${esc(city)}</b>\n${lines.join("\n")}</blockquote>`;
-  });
-  const res = await sendMessage(env.BOT_TOKEN, env.OWNER_ID, `⏳ <b>تاريخ ظهر ولم يُفتح حجزه بعد</b>\n${quotes.join("\n")}\nالموقع لا يعرض هذه المدينة للحجز الآن. عندما يعرضها، يصل التنبيه للمشتركين تلقائيًا في أول فحص. هذه الرسالة لك وحدك.`, {
-    reply_markup: { inline_keyboard: [[{ text: "🔗 افتح الموقع", url: OFFICIAL_BOOKING_URL }]] },
-  });
-  if (res.ok) await env.STATE.put(EARLY, JSON.stringify([...before, ...added.map(idOf)].slice(-400)));
-  return res.ok;
-}
-
 // حد Cloudflare المجاني 50 طلبا خارجيا في التشغيل الواحد. ما زاد ينتظر التشغيل التالي (بعد دقيقتين).
 const MAX_SENDS = 40;
 const OUTBOX = "outbox"; // [{ id, text }]
@@ -282,34 +255,33 @@ export async function runWatch(env) {
   let newSlotsCount = 0;
   const queue = [];
   const logged = [];
-  const early = [];
   const channel = await getChannel(env);
-  for (const { center, type, open, slots } of found) {
+  const news = new Map(); // المركز → [{ type, listed, fresh }]
+  for (const { center, type, listed, slots } of found) {
     const seen = await getSeen(env, center.id, type.id);
     const fresh = slots.filter((s) => !seen.has(s.key));
     if (fresh.length === 0) continue;
-    if (!open && env.OWNER_ID) {
-      early.push(...fresh.map((slot) => ({ center, type, slot })));
-      continue;
-    }
 
     newSlotsCount += fresh.length;
-    const recipients = users.filter((u) => u.centres.includes(center.id) && u.types.includes(type.id));
-    // رسالة واحدة لكل مشترك مهما كان عدد التواريخ، والمشتركون أولا ثم القناة إن ربطها المالك
-    const text = fresh.length === 1 ? fmtAlert(center, type, fresh[0]) : fmtAlerts(center, type, fresh);
-    for (const u of recipients) queue.push({ id: u.id, text });
-    if (channel) queue.push({ id: channel.id, text });
+    news.set(center, [...news.get(center) || [], { type, listed, fresh }]);
     for (const slot of fresh) {
       seen.add(slot.key);
       logged.push({ center, type, slot });
     }
     await putSeen(env, center.id, type.id, seen);
   }
+  // رسالة واحدة لكل مشترك عن الولاية، فيها كل التواريخ والأنواع التي اختارها. المشتركون أولا ثم القناة إن ربطها المالك
+  for (const [center, items] of news) {
+    for (const u of users) {
+      if (!u.centres.includes(center.id)) continue;
+      const mine = items.filter((x) => u.types.includes(x.type.id));
+      if (mine.length) queue.push({ id: u.id, text: fmtAlert(center, mine) });
+    }
+    if (channel) queue.push({ id: channel.id, text: fmtAlert(center, items) });
+  }
   // سجل للعرض في لوحة الإدارة فقط
   await logFound(env, logged).catch((e) => console.log("found log failed", String(e)));
   if (queue.length) await deliver(env, queue);
-
-  const toldOwner = early.length > 0 && await reportEarly(env, early).catch((e) => console.log("early report failed", String(e)));
 
   if (cities) await reportNewCities(env, cities).catch((e) => console.log("cities report failed", String(e)));
 
@@ -357,7 +329,7 @@ export async function runWatch(env) {
       blocked: false,
       newSlots: 0,
     });
-    if (env.OWNER_ID && !toldOwner) {
+    if (env.OWNER_ID) {
       await sendMessage(token, env.OWNER_ID, adminText);
     }
   }
