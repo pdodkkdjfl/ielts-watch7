@@ -2,7 +2,7 @@
 import { handleUpdate } from "./bot.js";
 import { runWatch, checkAvailabilityForDebug } from "./watch.js";
 import { CENTERS, TEST_TYPES } from "./config.js";
-import { listUsers, getUser, putUser, deleteUser, isOwner } from "./store.js";
+import { listUsers, getUser, putUser, deleteUser, isOwner, alertsOff, setAlerts } from "./store.js";
 import { verifyInitData } from "./telegram.js";
 import { sendMessage } from "./telegram.js";
 import { sendWithKeyboard } from "./keyboard.js";
@@ -117,7 +117,14 @@ async function handleApi(url, request, env) {
 
   // المواعيد المرصودة: عرض / معاينة / تجربة / إرسال للمقبولين
   if (url.pathname === "/api/found" && request.method === "GET") {
-    return json({ items: (await listFound(env)).map(publicFound) });
+    return json({ items: (await listFound(env)).map(publicFound), alerts: !(await alertsOff(env)) });
+  }
+  // تشغيل/إيقاف المواعيد الجديدة للمشتركين (المالك والقناة لا يتأثران)
+  if (url.pathname === "/api/alerts" && request.method === "POST") {
+    const { on } = await request.json();
+    if (typeof on !== "boolean") return json({ error: "bad request" }, 400);
+    await setAlerts(env, on);
+    return json({ ok: true });
   }
   if (url.pathname.startsWith("/api/found/") && request.method === "POST") {
     const { ids, to } = await request.json();

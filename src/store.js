@@ -71,6 +71,11 @@ export async function putSeen(env, centerId, typeId, set) {
   await env.STATE.put(sk(centerId, typeId), JSON.stringify(arr));
 }
 
+// مفتاح «مواعيد جديدة للمشتركين» في لوحة الإدارة. عند إيقافه تصل المواعيد للمالك والقناة فقط.
+const ALERTS_OFF_KEY = "alerts_off";
+export const alertsOff = async (env) => (await env.STATE.get(ALERTS_OFF_KEY)) === "1";
+export const setAlerts = (env, on) => (on ? env.STATE.delete(ALERTS_OFF_KEY) : env.STATE.put(ALERTS_OFF_KEY, "1"));
+
 // آخر تحديث لحالة الفحص الدوري (للعرض السريع عبر زر Status دون طلب جديد)
 const LAST_STATUS_KEY = "last_status";
 

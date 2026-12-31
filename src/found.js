@@ -1,5 +1,6 @@
 // ===== سجل المواعيد التي رصدها البوت فعلا (لا توجد إضافة يدوية) =====
-import { CENTERS, TEST_TYPES } from "./config.js";
+import { TEST_TYPES } from "./config.js";
+import { allCenters, centerOf, isMonitored } from "./centers.js";
 import { getSeen, getUser, removeStopped } from "./store.js";
 import { sendWithKeyboard } from "./keyboard.js";
 import { fmtFound, fmtDate, fmtTime, cityOf } from "./format.js";
@@ -39,13 +40,13 @@ function splitKey(key) {
 export async function listFound(env) {
   const log = await readLog(env);
   const known = new Set(log.map((x) => idOf(x.c, x.t, x.key)));
-  const pairs = CENTERS.filter((c) => c.districtId != null).flatMap((c) => TEST_TYPES.map((t) => [c.id, t.id]));
+  const pairs = (await allCenters(env)).filter(isMonitored).flatMap((c) => TEST_TYPES.map((t) => [c.id, t.id]));
   const older = (await Promise.all(pairs.map(async ([c, t]) =>
     [...await getSeen(env, c, t)].filter((key) => !known.has(idOf(c, t, key)))
       .map((key) => ({ c, t, key, ...splitKey(key), at: null }))))).flat();
   older.sort((a, b) => (a.date < b.date ? 1 : -1));
   return [...log, ...older].flatMap((x) => {
-    const center = CENTERS.find((c) => c.id === x.c);
+    const center = centerOf(x.c);
     const type = TEST_TYPES.find((t) => t.id === x.t);
     return center && type ? [{ ...x, id: idOf(x.c, x.t, x.key), center, type }] : [];
   });

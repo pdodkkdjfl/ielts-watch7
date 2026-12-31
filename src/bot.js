@@ -1,6 +1,6 @@
 // ===== منطق البوت: الأوامر والأزرار ونظام الموافقة =====
 import { TEST_TYPES, WATCH_EVERY } from "./config.js";
-import { getUser, putUser, newUser, isOwner, getLastStatus, removeStopped } from "./store.js";
+import { getUser, putUser, newUser, isOwner, getLastStatus, removeStopped, alertsOff } from "./store.js";
 import { sendMessage, answerCallback, editMarkup } from "./telegram.js";
 import { fmtStatus, fmtLastCheck, fmtStarted, fmtHome } from "./format.js";
 import { WELCOME_TEXT, sendWelcome } from "./welcome.js";
@@ -47,7 +47,12 @@ async function buildMenu(user, owner, env) {
   return { inline_keyboard: rows };
 }
 
-const withActive = async (env, user) => ({ ...user, centres: await activeChoices(env, user.centres) });
+// للعرض: الاختيارات الفعّالة، وهل أوقف المالك التنبيهات عن المشتركين
+const withActive = async (env, user) => ({
+  ...user,
+  centres: await activeChoices(env, user.centres),
+  paused: !isOwner(env, user.id, user.username) && await alertsOff(env),
+});
 
 const showHome = async (env, user) => sendWithKeyboard(env, user, fmtHome(await withActive(env, user)));
 

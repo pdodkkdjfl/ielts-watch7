@@ -1,5 +1,6 @@
 // ===== تنسيق نصوص الرسائل (عرض فقط، بلا أي منطق مراقبة) =====
-import { CENTERS, TEST_TYPES, WRITING_FORMAT, WATCH_HOURS, WATCH_EVERY } from "./config.js";
+import { TEST_TYPES, WRITING_FORMAT, WATCH_HOURS, WATCH_EVERY } from "./config.js";
+import { centerOf } from "./centers.js";
 
 const TZ = "Africa/Algiers";
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
@@ -102,26 +103,30 @@ export const fmtLastCheck = (last, now = Date.now()) =>
 
 // اختيارات المستخدم كسطرين: الولايات ثم أنواع الاختبار
 function choiceLines(user) {
-  const names = (ids, list, label) => ids.map((id) => {
-    const item = list.find((x) => x.id === id);
+  const names = (ids, find, label) => ids.map((id) => {
+    const item = find(id);
     return item ? label(item) : id;
   }).join("، ");
-  const centres = names(user.centres, CENTERS, (c) => splitName(c)[0]) || "لم تختر أي مركز";
-  const types = names(user.types, TEST_TYPES, (t) => t.name_ar) || "لم تختر أي نوع";
+  const centres = names(user.centres, centerOf, cityOf) || "لم تختر أي مركز";
+  const types = names(user.types, (id) => TEST_TYPES.find((t) => t.id === id), (t) => t.name_ar) || "لم تختر أي نوع";
   return `${R}📍 ${esc(centres)}\n${R}📝 ${esc(types)}`;
 }
 
+// المالك أوقف التنبيهات عن المشتركين من اللوحة: لا نقول لهم إن المراقبة تعمل
+const PAUSED = "⏸ التنبيهات متوقفة مؤقتًا من الإدارة";
+
 // ترافق الأزرار السفلية عند /start و/settings
 export const fmtHome = (user) =>
-  `⚙️ <b>إعداداتك</b>\n<blockquote>${choiceLines(user)}\n${user.active ? "🟢 المراقبة تعمل" : "🔴 المراقبة متوقفة"}</blockquote>\nاستعمل الأزرار أسفل الشاشة 👇`;
+  `⚙️ <b>إعداداتك</b>\n<blockquote>${choiceLines(user)}\n${!user.active ? "🔴 المراقبة متوقفة" : user.paused ? PAUSED : "🟢 المراقبة تعمل"}</blockquote>\nاستعمل الأزرار أسفل الشاشة 👇`;
 
 // تُرسل عند بدء المراقبة
 export const fmtStarted = (user) =>
-  `✅ <b>بدأت المراقبة</b>\n<blockquote>${choiceLines(user)}</blockquote>\nسيصلك تنبيه تلقائيًا عند ظهور موعد جديد يطابق اختياراتك.\n${hoursLine}\n\n🔔 لا تكتم إشعارات البوت، فالمواعيد قد تُحجز بسرعة.\n⚙️ لتغيير اختياراتك استعمل الأزرار أسفل الشاشة.`;
+  `✅ <b>بدأت المراقبة</b>\n<blockquote>${choiceLines(user)}</blockquote>\n${user.paused ? `${PAUSED}. ستصلك المواعيد الجديدة عند عودتها.` : "سيصلك تنبيه تلقائيًا عند ظهور موعد جديد يطابق اختياراتك."}\n${hoursLine}\n\n🔔 لا تكتم إشعارات البوت، فالمواعيد قد تُحجز بسرعة.\n⚙️ لتغيير اختياراتك استعمل الأزرار أسفل الشاشة.`;
 
 // الأمر /status
 export function fmtStatus(user, last, now = Date.now()) {
   const state = !user.active ? "🔴 <b>متوقفة</b>"
+    : user.paused ? PAUSED
     : watchingNow(now) ? `🟢 <b>تعمل الآن</b> · ${WATCH_EVERY}`
       : `🌙 <b>متوقفة الآن</b> · تبدأ عند ${WATCH_HOURS.from}`;
   return `📊 <b>حالة المراقبة</b>\n<blockquote>${state}\n${choiceLines(user)}</blockquote>\n<b>آخر فحص</b>\n${lastCheckQuote(last, now)}`;

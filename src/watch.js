@@ -1,13 +1,13 @@
 // ===== دالة المراقبة التي تعمل على جدول الـ Cron =====
 import { launch } from "@cloudflare/playwright";
-import { CENTERS, TEST_TYPES, EXAM_API, FLEXIBLE_API, EXAM_FORMAT, WRITING_FORMAT, OFFICIAL_BOOKING_URL, cityListUrl, flexibleListUrl } from "./config.js";
-import { listUsers, getSeen, putSeen, getLastStatus, putLastStatus } from "./store.js";
+import { TEST_TYPES, EXAM_API, FLEXIBLE_API, EXAM_FORMAT, WRITING_FORMAT, OFFICIAL_BOOKING_URL, cityListUrl, flexibleListUrl } from "./config.js";
+import { listUsers, getSeen, putSeen, getLastStatus, putLastStatus, isOwner, alertsOff } from "./store.js";
 import { sendMessage } from "./telegram.js";
-import { fmtAlert, esc } from "./format.js";
+import { fmtAlert, cityOf, esc } from "./format.js";
 import { logFound } from "./found.js";
 import { getChannel } from "./channel.js";
+import { allCenters, centerOf, otherId, plainName, saveDistricts } from "./centers.js";
 
-const centerById = (id) => CENTERS.find((c) => c.id === id);
 const typeById = (id) => TEST_TYPES.find((t) => t.id === id);
 
 // ---------------------------------------------------------------------------
@@ -42,9 +42,29 @@ const ask = (page, requests) => page.evaluate((list) => Promise.all(list.map(asy
 
 const refusedBy = (results) => results.some((r) => r.status === 403 || r.status === 429);
 const listOf = (r) => (r.status === 200 && Array.isArray(r.data) ? r.data : null);
-const plainName = (name) => String(name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+// رقم المدينة من config.js، أو الرقم الذي اكتشفه البوت بنفسه عند ظهورها (ids)، أو null إن لم تظهر بعد
+const savedIds = (center) => center.ids || (center.districtId == null ? null : [center.districtId]);
 // بالاسم، أو بالرقم المحفوظ إن كتب الموقع الاسم بشكل آخر
-const cityIn = (list, center) => (list || []).find((c) => plainName(c?.name).includes(center.city) || c?.districtIds?.includes(center.districtId));
+const cityIn = (list, center) => (list || []).find((c) => plainName(c?.name).includes(center.city) || savedIds(center)?.some((id) => c?.districtIds?.includes(id)));
+
+// المدن بلا رقم في config.js (وهران، سطيف، وأي مدينة جزائرية أخرى): نأخذ رقمها من قائمة الموقع عند ظهورها.
+// يضيف المدن الجديدة إلى centers، ويُرجع الأرقام { [centerId]: [رقم, ...] }
+function discover(centers, lists) {
+  const numbers = {};
+  for (const { regular, flexible } of lists.values()) {
+    for (const c of [...regular || [], ...flexible || []]) {
+      if (!plainName(c?.name || "") || !c.districtIds?.length) continue;
+      let center = [...centers.values()].find((k) => cityIn([c], k));
+      if (!center) {
+        center = { ...centerOf(otherId(c.name)), ids: c.districtIds };
+        centers.set(center.id, center);
+      }
+      if (isFoundByBot(center)) numbers[center.id] ??= c.districtIds;
+    }
+  }
+  return numbers;
+}
+const isFoundByBot = (center) => center.districtId == null;
 
 // قائمة المدن المفتوحة لكل نوع اختبار
 async function readCities(page, types) {
@@ -57,13 +77,15 @@ async function readCities(page, types) {
 
 // مواعيد كل اختيار (ولاية + نوع)
 async function readDates(page, pairs, lists) {
-  const jobs = pairs.map(({ center, type }) => {
+  const jobs = pairs.flatMap(({ center, type }) => {
     const { regular, flexible } = lists.get(type.id);
     const city = cityIn(regular, center);
     const flex = cityIn(flexible, center);
-    // رقم المدينة من القائمة إن ظهرت فيها، وإلا الرقم المحفوظ
-    const ids = (c) => (c?.districtIds?.length ? c.districtIds : [center.districtId]);
-    const requests = [{ url: EXAM_API, body: { daysToNearestCdExam: 0, daysToNearestPbExam: 0, districtIds: ids(city), examFormat: EXAM_FORMAT, ieltsModule: type.examModule } }];
+    // رقم المدينة من القائمة إن ظهرت فيها، وإلا الرقم المحفوظ. مدينة بلا رقم ولم تظهر: لا شيء نسأل عنه
+    const ids = (c) => (c?.districtIds?.length ? c.districtIds : savedIds(center));
+    const main = ids(city) || ids(flex);
+    if (!main) return [];
+    const requests = [{ url: EXAM_API, body: { daysToNearestCdExam: 0, daysToNearestPbExam: 0, districtIds: main, examFormat: EXAM_FORMAT, ieltsModule: type.examModule } }];
     if (flex) requests.push({ url: FLEXIBLE_API, body: { daysToNearestCdExam: 0, districtIds: ids(flex), onComputerWritingFormat: WRITING_FORMAT, examModule: type.examModule } });
     // المدينة تظهر في قائمة الموقع بعد التاريخ بقليل (31 ديسمبر 2026)، فلا ننتظرها: ننبّه فورا ونوضح ذلك في الرسالة
     return { center, type, requests, listed: Boolean(city || flex) };
@@ -88,7 +110,7 @@ async function readDates(page, pairs, lists) {
     }
     found.push({ center, type, listed, slots: [...slots.values()] });
   }
-  return { blocked, found, unknown };
+  return { blocked, found, unknown, asked: jobs.length };
 }
 
 // شكل الرد الفعلي (من الموقع في 31 ديسمبر 2026): قائمة تواريخ نصية
@@ -128,7 +150,7 @@ export function parseSlots(data) {
  * ---------------------------------------------------------------------------
  * تُرجع: { ok, blocked?, slots: [{ key, date, time, venue, fee }] }
  */
-async function runPortalChecks(env, pairs) {
+async function runPortalChecks(env, pairs, centers) {
   let browser;
   try {
     browser = await launch(env.BROWSER);
@@ -154,12 +176,22 @@ async function runPortalChecks(env, pairs) {
     await page.waitForTimeout(1000);
 
     const pairList = [...pairs.values()];
-    const { blocked, lists, complete } = await readCities(page, [...new Set(pairList.map((p) => p.type))]);
+    const types = [...new Set(pairList.map((p) => p.type))];
+    const { blocked, lists, complete } = await readCities(page, types);
     if (blocked) {
       console.log("city list blocked (stop, no bypass)");
       return { blocked: true, found: [] };
     }
-    return { ...await readDates(page, pairList, lists), cities: complete ? lists : null };
+    let numbers = {};
+    if (centers) {
+      numbers = discover(centers, lists);
+      // تُفحص لكل الأنواع حتى لو لم يخترها أحد: المالك والقناة يستلمان دون تفعيل
+      for (const center of centers.values()) {
+        if (!isFoundByBot(center)) continue;
+        for (const type of types) if (!pairs.has(`${center.id}|${type.id}`)) pairList.push({ center, type });
+      }
+    }
+    return { ...await readDates(page, pairList, lists), cities: complete ? lists : null, numbers };
   } catch (e) {
     console.log("Playwright Browser Run failed", String(e));
     return { blocked: false, found: [] };
@@ -182,7 +214,7 @@ const BLOCK_PAUSE_MS = 60 * 60 * 1000;
 
 // مدينة ظهرت في قائمة الموقع ولم تكن فيها: نبلّغ المالك (قد تكون جديدة، أو لصيغة لا نراقبها)
 const FORMATS = [["hasCdExamsAvailable", "على الحاسوب"], ["hasPbExamsAvailable", "ورقي"], ["hasCdOnPaperExamsAvailable", "حاسوب مع كتابة على الورق"]];
-async function reportNewCities(env, lists) {
+async function reportNewCities(env, lists, addedIds) {
   const cities = new Map(); // الاسم → { id, أسطر الأنواع }
   for (const [typeId, { regular, flexible }] of lists) {
     for (const c of [...regular || [], ...flexible || []]) {
@@ -202,7 +234,9 @@ async function reportNewCities(env, lists) {
     const { id, open } = cities.get(name);
     return `<blockquote>📍 <b>${esc(name)}</b> · رقم <code>${esc(id)}</code>${[...open].map((o) => `\n📝 ${esc(o)}`).join("")}</blockquote>`;
   });
-  await sendMessage(env.BOT_TOKEN, env.OWNER_ID, `🆕 <b>مدينة ظهرت في موقع الحجز</b>\n${quotes.join("\n")}\nقد يكون فيها موعد مفتوح الآن. هذه الرسالة لك وحدك.`, {
+  const names = addedIds.map((id) => cityOf(centerOf(id))).join("، ");
+  const options = names && `\n✅ أُضيفت إلى خيارات «الولايات»: ${esc(names)}`;
+  await sendMessage(env.BOT_TOKEN, env.OWNER_ID, `🆕 <b>مدينة ظهرت في موقع الحجز</b>\n${quotes.join("\n")}${options}\nقد يكون فيها موعد مفتوح الآن. هذه الرسالة لك وحدك.`, {
     reply_markup: { inline_keyboard: [[{ text: "🔗 افتح الموقع", url: OFFICIAL_BOOKING_URL }]] },
   });
 }
@@ -232,11 +266,12 @@ export async function runWatch(env) {
   const users = (await listUsers(env)).filter((u) => u.status === "approved" && u.active);
   if (users.length === 0) return;
 
+  const centers = new Map((await allCenters(env)).map((c) => [c.id, c]));
   const pairs = new Map();
   for (const u of users) {
     for (const cid of u.centres) {
-      const center = centerById(cid);
-      if (!center || center.districtId == null) continue;
+      const center = centers.get(cid);
+      if (!center) continue;
       for (const tid of u.types) {
         const type = typeById(tid);
         if (!type) continue;
@@ -251,7 +286,7 @@ export async function runWatch(env) {
   const last = await getLastStatus(env);
   if (last?.blocked && Date.now() - last.at < BLOCK_PAUSE_MS) return;
 
-  const { blocked, found, unknown, cities } = await runPortalChecks(env, pairs);
+  const { blocked, found, unknown, asked, cities, numbers } = await runPortalChecks(env, pairs, centers);
   let newSlotsCount = 0;
   const queue = [];
   const logged = [];
@@ -271,19 +306,23 @@ export async function runWatch(env) {
     await putSeen(env, center.id, type.id, seen);
   }
   // رسالة واحدة لكل مشترك عن الولاية، فيها كل التواريخ والأنواع التي اختارها. المشتركون أولا ثم القناة إن ربطها المالك
+  const receivers = news.size && await alertsOff(env) ? users.filter((u) => isOwner(env, u.id, u.username)) : users;
   for (const [center, items] of news) {
-    for (const u of users) {
-      if (!u.centres.includes(center.id)) continue;
+    const toOwner = isFoundByBot(center) && env.OWNER_ID; // مدينة اكتشفها البوت: تصل للمالك دون تفعيل
+    for (const u of receivers) {
+      if (!u.centres.includes(center.id) || (toOwner && String(u.id) === String(env.OWNER_ID))) continue;
       const mine = items.filter((x) => u.types.includes(x.type.id));
       if (mine.length) queue.push({ id: u.id, text: fmtAlert(center, mine) });
     }
+    if (toOwner) queue.push({ id: env.OWNER_ID, text: fmtAlert(center, items) });
     if (channel) queue.push({ id: channel.id, text: fmtAlert(center, items) });
   }
   // سجل للعرض في لوحة الإدارة فقط
   await logFound(env, logged).catch((e) => console.log("found log failed", String(e)));
   if (queue.length) await deliver(env, queue);
 
-  if (cities) await reportNewCities(env, cities).catch((e) => console.log("cities report failed", String(e)));
+  const added = await saveDistricts(env, numbers || {}).catch((e) => { console.log("districts save failed", String(e)); return []; });
+  if (cities) await reportNewCities(env, cities, added).catch((e) => console.log("cities report failed", String(e)));
 
   // رد لم نفهمه: نبلّغ المالك مرة في اليوم بدل أن نقول «لا يوجد مواعيد»
   if (unknown && env.OWNER_ID && !(await env.STATE.get("unknown_notified"))) {
@@ -318,7 +357,8 @@ export async function runWatch(env) {
     });
   } else {
     // إشعار للمالك فقط بنتيجة الفحص الدوري عند عدم وجود مواعيد جديدة.
-    const ok = found.length > 0 && !unknown;
+    // القوائم وصلت ولا مدينة نسأل عنها: فحص ناجح بلا مواعيد
+    const ok = (found.length > 0 || Boolean(cities && !asked)) && !unknown;
     const adminText = ok
       ? "لا يوجد مواعيد جديدة"
       : unknown ? "⚠️ رد الموقع بشكل لا أفهمه، قد تكون هناك مواعيد." : "⚠️ تعذّر إتمام فحص المواعيد هذه المرة (خطأ تقني في الفحص).";
