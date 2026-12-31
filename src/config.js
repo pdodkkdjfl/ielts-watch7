@@ -12,7 +12,7 @@
 // لا يُستخدم أي طلب خلف تسجيل دخول أو خلف حماية، ولا يُزوّر أي كوكي.
 
 // ساعات المراقبة ووتيرتها كما تظهر للمستخدمين، بتوقيت الجزائر (الجدول الفعلي في wrangler.toml)
-export const WATCH_HOURS = { from: "18:00", to: "20:58" };
+export const WATCH_HOURS = { from: "12:00", to: "14:58" };
 export const WATCH_EVERY = "كل دقيقتين";
 
 export const EXAM_API =
