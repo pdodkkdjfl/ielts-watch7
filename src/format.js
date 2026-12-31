@@ -27,11 +27,12 @@ export const cityOf = (center) => splitName(center)[0];
 export const fmtTime = (raw) => raw.replace(/^(\d{1,2}:\d{2}):00$/, "$1");
 
 export function fmtAlert(center, type, slot) {
-  const [city, venue] = splitName(center);
+  const city = cityOf(center);
   const lines = [`${R}📅 <b>${esc(fmtDate(slot.date))}</b>`];
   if (slot.time) lines.push(`${R}🕘 <b>${esc(fmtTime(slot.time))}</b>`);
   lines.push(`${R}📝 ${esc(type.name_ar)}${WRITING_FORMAT === 1 ? " · على الحاسوب" : ""}`);
-  lines.push(`${R}📍 ${esc(venue || city)}`);
+  // الموقع لا يرسل اسم المركز مع التواريخ، فنكتب المدينة فقط
+  lines.push(`${R}📍 ${esc(slot.venue || city)}`);
   if (slot.fee) lines.push(`${R}💳 ${esc(slot.fee)}`);
   return `🔔 <b>موعد IELTS جديد في ${esc(city)}</b>\n<blockquote>${lines.join("\n")}</blockquote>\n<i>الحجز بيدك من الموقع الرسمي.</i>`;
 }
@@ -75,6 +76,16 @@ function lastCheckQuote(last, now) {
   const nothingNew = last.ok && !last.blocked && !last.newSlots;
   const text = nothingNew ? "📭 لا توجد مواعيد جديدة" : esc(last.text);
   return `<blockquote>🕒 ${fmtWhen(last.at, now)}\n${text}</blockquote>\n${hoursLine}`;
+}
+
+// عدة تواريخ جديدة للولاية والنوع نفسيهما، في رسالة واحدة
+const MAX_DATES = 20;
+export function fmtAlerts(center, type, slots) {
+  const city = cityOf(center);
+  const dates = slots.slice(0, MAX_DATES).map((s) => `${R}📅 <b>${esc(fmtDate(s.date))}</b>${s.time ? ` · ${esc(fmtTime(s.time))}` : ""}`);
+  if (slots.length > MAX_DATES) dates.push(`${R}… و${slots.length - MAX_DATES} تاريخًا آخر في الموقع`);
+  const about = `${R}📝 ${esc(type.name_ar)}${WRITING_FORMAT === 1 ? " · على الحاسوب" : ""}\n${R}📍 ${esc(city)}`;
+  return `🔔 <b>مواعيد IELTS جديدة في ${esc(city)}</b> (${slots.length})\n<blockquote>${about}</blockquote>\n<blockquote>${dates.join("\n")}</blockquote>\n<i>الحجز بيدك من الموقع الرسمي.</i>`;
 }
 
 // زر «حالة الفحص»
