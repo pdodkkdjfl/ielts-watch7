@@ -42,18 +42,19 @@ export function fmtAlert(center, items) {
     }
   }
   const list = [...dates.values()].sort((a, b) => (a.slot.key < b.slot.key ? -1 : 1));
-  const lines = list.slice(0, MAX_DATES).map(({ slot, types }) =>
-    `${R}📅 <b>${esc(fmtDate(slot.date))}</b>`
-    + (slot.time ? ` · ${esc(fmtTime(slot.time))}` : "")
-    + (types.length < items.length ? ` · ${names(types)}` : "")); // التاريخ ليس لكل الأنواع
-  if (list.length > MAX_DATES) lines.push(`${R}… و${list.length - MAX_DATES} تاريخًا آخر في الموقع`);
-  lines.push(`${R}📝 ${names(items.map((x) => x.type.name_ar))}${WRITING_FORMAT === 1 ? " · على الحاسوب" : ""}`);
+  const lines = [`🔔 <b>${list.length === 1 ? `موعد جديد في ${city}` : `مواعيد جديدة في ${city} (${list.length})`}</b>`];
+  for (const { slot, types } of list.slice(0, MAX_DATES)) {
+    lines.push(`<b>${esc(fmtDate(slot.date))}</b>`
+      + (slot.time ? ` · ${esc(fmtTime(slot.time))}` : "")
+      + (types.length < items.length ? ` · ${names(types)}` : "")); // التاريخ ليس لكل الأنواع
+  }
+  if (list.length > MAX_DATES) lines.push(`… و${list.length - MAX_DATES} تاريخًا آخر في الموقع`);
+  lines.push(`${R}${names(items.map((x) => x.type.name_ar))}${WRITING_FORMAT === 1 ? " · على الحاسوب" : ""}`);
   const only = list.length === 1 ? list[0].slot : {}; // المركز والسعر إن أرسلهما الموقع يوما
-  lines.push(`${R}📍 ${only.venue ? esc(only.venue) : city}`);
-  if (only.fee) lines.push(`${R}💳 ${esc(only.fee)}`);
-  const title = list.length === 1 ? `موعد IELTS جديد في ${city}</b>` : `مواعيد IELTS جديدة في ${city}</b> (${list.length})`;
-  const hint = items.every((x) => x.listed) ? "" : `\n⏳ إن لم تجد ${city} في قائمة المدن، حدّث الصفحة بعد ثوانٍ.`;
-  return `🔔 <b>${title}\n<blockquote>${lines.join("\n")}</blockquote>${hint}\n<i>الحجز بيدك من الموقع الرسمي.</i>`;
+  if (only.venue) lines.push(`📍 ${esc(only.venue)}`);
+  if (only.fee) lines.push(`💳 ${esc(only.fee)}`);
+  const hint = items.every((x) => x.listed) ? "" : "\n⏳ لم تظهر المدينة؟ حدّث الصفحة بعد ثوانٍ.";
+  return `<blockquote>${lines.join("\n")}</blockquote>${hint}`;
 }
 
 function fmtWhen(at, now) {
