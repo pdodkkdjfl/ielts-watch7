@@ -1,5 +1,6 @@
 // ===== تنسيق نصوص الرسائل (عرض فقط، بلا أي منطق مراقبة) =====
-import { TEST_TYPES, WRITING_FORMAT, WATCH_HOURS, WATCH_EVERY } from "./config.js";
+import { TEST_TYPES, WRITING_FORMAT } from "./config.js";
+import { isWatchTime, watchHours, everyText } from "./hours.js";
 import { centerOf } from "./centers.js";
 
 const TZ = "Africa/Algiers";
@@ -13,26 +14,28 @@ export const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<
 
 const splitName = (center) => center.name_ar.split("—").map((s) => s.trim());
 
-// 2027-01-16 → السبت 16 جانفي 2027. أي شكل غير متوقع يُعرض كما جاء من البوابة.
-export function fmtDate(raw) {
+// 2027-01-16 → { y, d, month, name, utc }. أي شكل آخر → null
+export function dayParts(raw) {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:T00:00(?::00(?:\.0+)?)?Z?)?$/.exec(raw);
-  if (!m) return raw;
+  if (!m) return null;
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const dt = new Date(Date.UTC(y, mo - 1, d));
-  if (dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return raw;
-  return `${DAYS[dt.getUTCDay()]} ${d} ${MONTHS[mo - 1]} ${y}`;
+  if (dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return { y, d, month: MONTHS[mo - 1], name: DAYS[dt.getUTCDay()], utc: dt.getTime() };
+}
+
+// 2027-01-16 → السبت 16 جانفي 2027. أي شكل غير متوقع يُعرض كما جاء من البوابة.
+export function fmtDate(raw) {
+  const p = dayParts(raw);
+  return p ? `${p.name} ${p.d} ${p.month} ${p.y}` : raw;
 }
 
 export const cityOf = (center) => splitName(center)[0];
 
 export const fmtTime = (raw) => raw.replace(/^(\d{1,2}:\d{2}):00$/, "$1");
 
-// تنبيه واحد لولاية واحدة، فيه كل التواريخ والأنواع.
-// items: [{ type, listed, fresh: [slot] }] — listed: هل المدينة ظاهرة الآن في قائمة الموقع؟
-const MAX_DATES = 20;
-export function fmtAlert(center, items) {
-  const city = esc(cityOf(center));
-  const names = (types) => types.map((t) => esc(t)).join(" و ");
+// التواريخ مرتبة، وأمام كل منها أنواعه. items: [{ type, fresh: [slot] }]
+export function groupDates(items) {
   const dates = new Map(); // التاريخ → { slot, types }
   for (const { type, fresh } of items) {
     for (const slot of fresh) {
@@ -41,7 +44,23 @@ export function fmtAlert(center, items) {
       dates.set(slot.key, x);
     }
   }
-  const list = [...dates.values()].sort((a, b) => (a.slot.key < b.slot.key ? -1 : 1));
+  return [...dates.values()].sort((a, b) => (a.slot.key < b.slot.key ? -1 : 1));
+}
+
+// سطر التنبيه: أول ما يصل، ويظهر في إشعار الهاتف. التفاصيل في الملصق بعده
+export function fmtLine(center, items) {
+  const [{ slot }] = groupDates(items);
+  const p = dayParts(slot.date);
+  return `🔔 <b>موعد جديد في ${esc(cityOf(center))} · ${esc(p ? `${p.d} ${p.month}` : slot.date)}</b>`;
+}
+
+const MAX_DATES = 20;
+
+// تنبيه نصي كامل لولاية واحدة: يُرسل إن تعذّر الملصق، أو إن ظهرت تواريخ كثيرة معا
+export function fmtAlert(center, items) {
+  const city = esc(cityOf(center));
+  const names = (types) => types.map((t) => esc(t)).join(" و ");
+  const list = groupDates(items);
   const lines = [`🔔 <b>${list.length === 1 ? `موعد جديد في ${city}` : `مواعيد جديدة في ${city} (${list.length})`}</b>`];
   for (const { slot, types } of list.slice(0, MAX_DATES)) {
     lines.push(`<b>${esc(fmtDate(slot.date))}</b>`
@@ -53,8 +72,7 @@ export function fmtAlert(center, items) {
   const only = list.length === 1 ? list[0].slot : {}; // المركز والسعر إن أرسلهما الموقع يوما
   if (only.venue) lines.push(`📍 ${esc(only.venue)}`);
   if (only.fee) lines.push(`💳 ${esc(only.fee)}`);
-  const hint = items.every((x) => x.listed) ? "" : "\n⏳ لم تظهر المدينة؟ حدّث الصفحة بعد ثوانٍ.";
-  return `<blockquote>${lines.join("\n")}</blockquote>${hint}`;
+  return `<blockquote>${lines.join("\n")}</blockquote>`;
 }
 
 function fmtWhen(at, now) {
@@ -82,20 +100,16 @@ export function fmtFound(items) {
   return `📊 <b>مواعيد قديمة رصدها البوت</b>\n${quotes.join("\n")}\n<i>قد تكون هذه المواعيد حُجزت. تصلك المواعيد الجديدة تلقائيًا حسب اختياراتك.</i>`;
 }
 
-const hoursLine = `🕘 ساعات المراقبة: من ${WATCH_HOURS.from} إلى ${WATCH_HOURS.to} يوميًا`;
-
-// هل نحن الآن داخل ساعات المراقبة؟
-function watchingNow(now) {
-  const t = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(now));
-  const { from, to } = WATCH_HOURS;
-  return from <= to ? t >= from && t <= to : t >= from || t <= to; // الشكل الثاني لفترة تعبر منتصف الليل
+function hoursLine(now) {
+  const { from, to } = watchHours(now);
+  return `🕘 ساعات المراقبة: من ${from} إلى ${to}`;
 }
 
 function lastCheckQuote(last, now) {
-  if (!last) return `<blockquote>لم يتم إجراء أي فحص بعد.</blockquote>\n${hoursLine}`;
+  if (!last) return `<blockquote>لم يتم إجراء أي فحص بعد.</blockquote>\n${hoursLine(now)}`;
   const nothingNew = last.ok && !last.blocked && !last.newSlots;
   const text = nothingNew ? "📭 لا توجد مواعيد جديدة" : esc(last.text);
-  return `<blockquote>🕒 ${fmtWhen(last.at, now)}\n${text}</blockquote>\n${hoursLine}`;
+  return `<blockquote>🕒 ${fmtWhen(last.at, now)}\n${text}</blockquote>\n${hoursLine(now)}`;
 }
 
 // زر «حالة الفحص»
@@ -121,14 +135,14 @@ export const fmtHome = (user) =>
   `⚙️ <b>إعداداتك</b>\n<blockquote>${choiceLines(user)}\n${!user.active ? "🔴 المراقبة متوقفة" : user.paused ? PAUSED : "🟢 المراقبة تعمل"}</blockquote>\nاستعمل الأزرار أسفل الشاشة 👇`;
 
 // تُرسل عند بدء المراقبة
-export const fmtStarted = (user) =>
-  `✅ <b>بدأت المراقبة</b>\n<blockquote>${choiceLines(user)}</blockquote>\n${user.paused ? `${PAUSED}. ستصلك المواعيد الجديدة عند عودتها.` : "سيصلك تنبيه تلقائيًا عند ظهور موعد جديد يطابق اختياراتك."}\n${hoursLine}\n\n🔔 لا تكتم إشعارات البوت، فالمواعيد قد تُحجز بسرعة.\n⚙️ لتغيير اختياراتك استعمل الأزرار أسفل الشاشة.`;
+export const fmtStarted = (user, now = Date.now()) =>
+  `✅ <b>بدأت المراقبة</b>\n<blockquote>${choiceLines(user)}</blockquote>\n${user.paused ? `${PAUSED}. ستصلك المواعيد الجديدة عند عودتها.` : "سيصلك تنبيه تلقائيًا عند ظهور موعد جديد يطابق اختياراتك."}\n${hoursLine(now)}\n\n🔔 لا تكتم إشعارات البوت، فالمواعيد قد تُحجز بسرعة.\n⚙️ لتغيير اختياراتك استعمل الأزرار أسفل الشاشة.`;
 
 // الأمر /status
 export function fmtStatus(user, last, now = Date.now()) {
   const state = !user.active ? "🔴 <b>متوقفة</b>"
     : user.paused ? PAUSED
-    : watchingNow(now) ? `🟢 <b>تعمل الآن</b> · ${WATCH_EVERY}`
-      : `🌙 <b>متوقفة الآن</b> · تبدأ عند ${WATCH_HOURS.from}`;
+    : isWatchTime(now) ? `🟢 <b>تعمل الآن</b> · ${everyText}`
+      : `🌙 <b>متوقفة الآن</b> · تبدأ عند ${watchHours(now).from}`;
   return `📊 <b>حالة المراقبة</b>\n<blockquote>${state}\n${choiceLines(user)}</blockquote>\n<b>آخر فحص</b>\n${lastCheckQuote(last, now)}`;
 }

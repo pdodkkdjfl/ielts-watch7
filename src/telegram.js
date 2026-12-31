@@ -10,14 +10,14 @@ function toForm(payload) {
   const form = new FormData();
   for (const [key, value] of Object.entries(payload)) {
     if (value === undefined) continue;
-    if (value instanceof Blob) form.append(key, value, "photo.jpg");
+    if (value instanceof Blob) form.append(key, value, value.type === "image/webp" ? "sticker.webp" : "photo.jpg");
     else form.append(key, typeof value === "object" ? JSON.stringify(value) : String(value));
   }
   return form;
 }
 
 export async function tg(token, method, payload) {
-  const res = await fetch(api(token, method), payload.photo instanceof Blob
+  const res = await fetch(api(token, method), (payload.photo || payload.sticker) instanceof Blob
     ? { method: "POST", body: toForm(payload) }
     : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
   // لا نرمي خطأ قاتلا حتى لا تتوقف الدورة كلها بسبب مستخدم واحد
@@ -54,6 +54,10 @@ export const sendMessage = (token, chat_id, text, extra = {}) =>
 // photo: ملف (Blob) أو file_id لصورة سبق رفعها
 export const sendPhoto = (token, chat_id, photo, caption, extra = {}) =>
   sendRich(token, "sendPhoto", chat_id, "caption", caption, { photo, ...extra });
+
+// sticker: ملف WebP أو file_id لملصق سبق رفعه. يصل بلا صوت، لأنه يتبع نصا وصل قبله.
+export const sendSticker = (token, chat_id, sticker) =>
+  tg(token, "sendSticker", { chat_id, sticker, disable_notification: true });
 
 // حد تيليغرام للنص تحت الصورة. الأطول منه يُرسل في رسالة تالية.
 const MAX_CAPTION = 1024;

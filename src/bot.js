@@ -1,11 +1,13 @@
 // ===== منطق البوت: الأوامر والأزرار ونظام الموافقة =====
-import { TEST_TYPES, WATCH_EVERY } from "./config.js";
+import { TEST_TYPES } from "./config.js";
+import { everyText } from "./hours.js";
 import { getUser, putUser, newUser, isOwner, getLastStatus, removeStopped, alertsOff } from "./store.js";
 import { sendMessage, answerCallback, editMarkup } from "./telegram.js";
 import { fmtStatus, fmtLastCheck, fmtStarted, fmtHome } from "./format.js";
 import { WELCOME_TEXT, sendWelcome } from "./welcome.js";
 import { visibleCenters, activeChoices } from "./centers.js";
 import { channelCommand, channelButton, onChannelMember } from "./channel.js";
+import { sendSampleCard } from "./card.js";
 import {
   sendWithKeyboard, buildKeyboard, buttonAction, centresMenu, typesMenu,
   ICON_SLOTS, ICON_PRESETS, iconsFrom, saveIcons, resetIcons,
@@ -99,6 +101,7 @@ async function handleMessage(msg, env) {
 
   if (owner && /^\/icons\b/.test(text)) return setIcons(msg, text, user, env);
   if (owner && /^\/channel\b/.test(text)) return channelCommand(env, from.id, text);
+  if (owner && /^\/card\b/.test(text)) return sendSampleCard(env, from.id);
   const action = buttonAction(text);
   if (text === "/status" || action === "oldEvery") {
     const last = await getLastStatus(env);
@@ -228,7 +231,7 @@ async function handleCallback(cq, env) {
     toggle(user.types, id);
     note = "تم";
   } else if (data === "iv") {
-    note = `الفحص ${WATCH_EVERY}`; // زر قديم محذوف: يختفي عند تحديث الأزرار
+    note = `الفحص ${everyText}`; // زر قديم محذوف: يختفي عند تحديث الأزرار
   } else if (data === "go") {
     if ((await activeChoices(env, user.centres)).length === 0) {
       return answerCallback(env.BOT_TOKEN, cq.id, "اختر مركزا واحدا على الأقل");
@@ -261,7 +264,7 @@ async function handleChoice(cq, data, user, env) {
     if (TEST_TYPES.some((t) => t.id === id)) toggle(user.types, id);
     menu = typesMenu(user);
   } else {
-    note = `الفحص ${WATCH_EVERY}`; // قائمة وتيرة قديمة: نزيل أزرارها
+    note = `الفحص ${everyText}`; // قائمة وتيرة قديمة: نزيل أزرارها
   }
   await putUser(env, user);
   await editMarkup(env.BOT_TOKEN, user.id, cq.message.message_id, menu);

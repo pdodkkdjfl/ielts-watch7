@@ -1,6 +1,7 @@
 // ===== نقطة الدخول: Worker يخدم الـ webhook والـ API والـ Mini App + المراقبة =====
 import { handleUpdate } from "./bot.js";
-import { runWatch, checkAvailabilityForDebug } from "./watch.js";
+import { runWatch, sendWaiting, checkAvailabilityForDebug } from "./watch.js";
+import { isCheckTime, isWatchTime } from "./hours.js";
 import { CENTERS, TEST_TYPES } from "./config.js";
 import { listUsers, getUser, putUser, deleteUser, isOwner, alertsOff, setAlerts } from "./store.js";
 import { verifyInitData } from "./telegram.js";
@@ -42,9 +43,13 @@ export default {
     return env.ASSETS.fetch(request);
   },
 
-  // المراقبة الدورية على جدول الـ Cron
+  // Cloudflare ينادي كل دقيقة، وschedule.js يحدد متى نفحص. خارج الوقت لا نفتح المتصفح، فلا تُستهلك الحصة.
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(runWatch(env).catch((e) => console.log("watch error", String(e))));
+    const now = event.scheduledTime;
+    const work = isCheckTime(now) ? runWatch(env)
+      : isWatchTime(now - 5 * 60000) ? sendWaiting(env) // بقايا آخر فحص في الفترة
+        : null;
+    if (work) ctx.waitUntil(work.catch((e) => console.log("watch error", String(e))));
   },
 };
 
