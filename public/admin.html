@@ -34,6 +34,7 @@
   .who{flex:1;min-width:0;}
   .who b{display:block;font-size:15.5px;font-weight:600;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .who small{display:block;color:var(--mut);font-size:13px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .who small.wrap{white-space:normal;} #a-box{margin-bottom:18px;}
   .link{color:var(--acc);padding:4px 0;margin:-4px 0;}
   .round{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--line);color:var(--mut);}
   .round.yes{background:var(--acc);color:var(--on-acc);} .round .ic{stroke-width:2.4;}
@@ -98,6 +99,8 @@
 
   <section id="p-found" hidden>
     <div id="f-pick">
+      <div class="group" id="a-box" hidden><div class="row plain"><div class="who"><b>إرسال المواعيد للمشتركين</b><small class="wrap" id="a-note"></small></div><button class="sw" id="a-sw" role="switch" aria-label="إرسال المواعيد للمشتركين"></button></div></div>
+      <div class="error" id="a-err" role="alert" hidden></div>
       <h2>المواعيد المرصودة</h2>
       <p class="hint">مواعيد جلبها البوت فعلا من الموقع الرسمي. اختر ما تريد إرساله للمشتركين.</p>
       <div class="error" id="f-err" role="alert" hidden></div>
@@ -347,11 +350,27 @@ async function loadFound(){
   if(sending) return;
   fStep(false); showError("f-err");
   try{
-    found = (await apiFound("")).items;
+    const r = await apiFound("");
+    found = r.items; if(r.alerts !== undefined) drawAlerts(r.alerts);
     picked = new Set([...picked].filter(id=>found.some(x=>x.id === id)));
     drawFound();
   }catch(e){ showError("f-err", e.message); }
 }
+// مفتاح المواعيد الجديدة: للمشتركين فقط، والمالك والقناة لا يتأثران
+function drawAlerts(on){
+  $("a-box").hidden = false; $("a-sw").setAttribute("aria-checked", on);
+  $("a-note").textContent = on ? "تصل للمشتركين ولك وللقناة" : "متوقف: تصل لك وللقناة فقط";
+}
+$("a-sw").onclick = async ()=>{
+  const on = $("a-sw").getAttribute("aria-checked") !== "true";
+  drawAlerts(on); $("a-sw").disabled = true; showError("a-err");
+  try{
+    const r = await fetch("/api/alerts", { method:"POST", headers:{ "x-init-data": initData, "content-type":"application/json" }, body: JSON.stringify({ on }) });
+    if(!r.ok) throw new Error(r.status === 401 ? "انتهت الجلسة. أغلق اللوحة وافتحها من جديد." : "تعذّر الحفظ. حاول مرة أخرى.");
+    tg?.HapticFeedback?.impactOccurred("light");
+  }catch(e){ drawAlerts(!on); showError("a-err", e.message === "Failed to fetch" ? "تعذّر الاتصال. حاول مرة أخرى." : e.message); }
+  $("a-sw").disabled = false;
+};
 $("f-list").onclick = (e)=>{
   const row = e.target.closest(".pick"); if(!row) return;
   const id = row.dataset.id; showError("f-err");
@@ -419,7 +438,7 @@ function drawCenters(busy){
   const sorted = [...centers].sort((a,b)=> b.monitored - a.monitored);
   $("c-list").innerHTML = sorted.map(c=>{
     const [city, venue] = c.name.split("—").map(s=>s.trim());
-    return `<div class="row plain"><div class="who"><b>${esc(city)}</b><small>${c.monitored ? `<bdi>${esc(venue || "")}</bdi>` : "غير مراقبة: رقم المركز ناقص"}</small></div>
+    return `<div class="row plain"><div class="who"><b>${esc(city)}</b><small>${c.monitored ? `<bdi>${esc(venue || "")}</bdi>` : "ستُراقَب تلقائيا عند ظهورها في الموقع"}</small></div>
       <button class="sw" role="switch" data-id="${esc(c.id)}" aria-checked="${c.visible}" aria-label="إظهار ${esc(city)}" ${busy ? "disabled" : ""}></button></div>`;
   }).join("");
 }
