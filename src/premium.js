@@ -26,6 +26,10 @@ const IN_TEXT = new RegExp(`<code>[\\s\\S]*?</code>|<tg-emoji[\\s\\S]*?</tg-emoj
 const AT_START = new RegExp(`^${KEY}\\s+`, "u");
 const MAX_ENTITIES = 100; // حد تيليغرام لعناصر التنسيق في الرسالة الواحدة
 
+// داخل الاقتباس العربي يرسم تيليغرام على أندرويد الرمز المتحرك منزاحا نحو الكلمة فيغطي حرفها الأول، فنزيد مسافتين.
+const QUOTE = /<blockquote[^>]*>[\s\S]*?<\/blockquote>/g;
+const roomy = (quote) => quote.replaceAll("</tg-emoji> ", "</tg-emoji>   ");
+
 export function premiumText(text) {
   let entities = (text.match(/<[a-z]/g) || []).length;
   const rich = text.replace(IN_TEXT, (m, key) => {
@@ -33,7 +37,7 @@ export function premiumText(text) {
     entities++;
     return `<tg-emoji emoji-id="${IDS[key]}">${m}</tg-emoji>`;
   });
-  return entities > MAX_ENTITIES ? text : rich;
+  return entities > MAX_ENTITIES ? text : rich.replace(QUOTE, roomy);
 }
 
 // الرمز في أول زر داخل الرسالة يصبح أيقونة الزر
