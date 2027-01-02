@@ -34,11 +34,11 @@ export const TEST_TYPES = [
   { id: "ukvi",     name_ar: "UKVI",     examModule: 3 },
 ];
 
-// قائمة مدن الجزائر (countryId = 17) في الموقع. تضم فقط المدن التي فيها شيء مفتوح، وترد [] عند إغلاق كل المدن.
+// قائمة مدن الجزائر (countryId = 128) في الموقع. تضم فقط المدن التي فيها شيء مفتوح، وترد [] عند إغلاق كل المدن.
 // كل مدينة: { name, districtIds, hasCdExamsAvailable, hasPbExamsAvailable, hasCdOnPaperExamsAvailable, ... }
 const DISTRICTS = "https://ieltsregistration.britishcouncil.org/modernisation/api/districts";
-export const cityListUrl = (examModule) => `${DISTRICTS}/exams/PF~IELTS?countryId=17&ieltsModule=${examModule}&lang=en-GB`;
-export const flexibleListUrl = (examModule) => `${DISTRICTS}/flexible/exams/PF~IELTS?countryId=17&examModule=${examModule}&lang=en-GB`;
+export const cityListUrl = (examModule) => `${DISTRICTS}/exams/PF~IELTS?countryId=128&ieltsModule=${examModule}&lang=en-GB`;
+export const flexibleListUrl = (examModule) => `${DISTRICTS}/flexible/exams/PF~IELTS?countryId=128&examModule=${examModule}&lang=en-GB`;
 
 // صيغة الاختبار التي نراقبها: على الحاسوب. examFormat = 2 في الطلب العادي، وonComputerWritingFormat = 1 في المرن.
 export const EXAM_FORMAT = 2;
